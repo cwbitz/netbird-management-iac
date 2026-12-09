@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.1](https://github.com/cwbitz/netbird-management-iac/compare/v4.0.0...v4.0.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **vault:** read vaults through the Ansible vault API ([#58](https://github.com/cwbitz/netbird-management-iac/issues/58)) ([173ef13](https://github.com/cwbitz/netbird-management-iac/commit/173ef131b3be169e1989224548f8740d70eba5a5))
+
 ## [4.0.0](https://github.com/cwbitz/netbird-management-iac/compare/v3.0.0...v4.0.0) (2026-11-21)
 
 
