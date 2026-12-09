@@ -240,7 +240,7 @@ rebuild-reset: vault-init
 			if [ -f "$$vault" ]; then \
 				keysfile="$$(mktemp)"; trap 'rm -f "$$keysfile"' EXIT; \
 				python3 $(CURDIR)/scripts/rebuild_vault_keys.py "$$tenant" > "$$keysfile"; \
-				python3 $(CURDIR)/scripts/prune_rebuild_secrets.py "$$vault" \
+				$(VAULT_PYTHON) $(CURDIR)/scripts/prune_rebuild_secrets.py "$$vault" \
 					--backup-dir "$(REBUILD_BACKUP_DIR)/$$host" --keys-file "$$keysfile"; \
 			else \
 				echo "           no vault at $$vault; nothing to prune"; \
@@ -321,7 +321,7 @@ edit: vault-init ## Edit a host vault, keys sorted; HOST=<host> required when th
 		echo "Encrypting plaintext $$p before editing..."; \
 		$(VAULT_CLI) encrypt "$$p" >/dev/null; \
 	fi; \
-	python3 $(CURDIR)/scripts/edit_vault.py "$$p"
+	$(VAULT_PYTHON) $(CURDIR)/scripts/edit_vault.py "$$p"
 
 .PHONY: view
 view: vault-init ## Print every host's vault, or one with HOST=<host>

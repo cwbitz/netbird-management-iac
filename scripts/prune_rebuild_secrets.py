@@ -9,14 +9,16 @@ cleanup: it removes exactly the keys the caller declares, backs up the vault
 first, and never prints a value.
 
 Only top-level keys are considered. The write is refused when the vault changed
-between the read and the write, encrypted atomically, and verified by decrypting
-the result back. A plaintext vault is accepted and re-encrypted, matching the
-vault writers.
+between the read and the write, encrypted through `vault.py` and the Ansible
+vault API, and verified by decrypting the result back. A plaintext vault is
+accepted and re-encrypted, matching the vault writers.
+
+Run it with the ansible-core interpreter (the Makefile passes `$(VAULT_PYTHON)`):
+`vault.py` imports ansible at load time.
 
 Usage:
   prune_rebuild_secrets.py <vault.yml> [--key KEY]... [--keys-file FILE]
                             [--backup-dir DIR] [--dry-run]
-                            [--ansible-vault PATH]
 
 Exit: 0 pruned or nothing to prune, 1 refused, 2 usage.
 """
@@ -26,61 +28,18 @@ from __future__ import annotations
 import hashlib
 import os
 import shutil
-import subprocess
 import sys
-import tempfile
 from argparse import ArgumentParser
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sort_vault_keys import line_bag, sort_text, split_blocks  # noqa: E402
-
-VAULT_MARKER = b"$ANSIBLE_VAULT"
+from sort_vault_keys import line_bag, split_blocks  # noqa: E402
+from vault import read_plaintext, write_encrypted  # noqa: E402
 
 
 def fingerprint(path):
     with open(path, "rb") as handle:
         return hashlib.sha256(handle.read()).hexdigest()
-
-
-def is_encrypted(path):
-    with open(path, "rb") as handle:
-        return VAULT_MARKER in handle.read(4096)
-
-
-def decrypt(vault_bin, path):
-    if not is_encrypted(path):
-        with open(path, "rb") as handle:
-            return 0, handle.read()
-    result = subprocess.run([vault_bin, "view", path], capture_output=True)
-    if result.returncode != 0:
-        return result.returncode, result.stderr
-    return 0, result.stdout
-
-
-def encrypt(vault_bin, text, vault_path):
-    directory = os.path.dirname(os.path.abspath(vault_path))
-    handle, plain = tempfile.mkstemp(dir=directory, prefix=".vault-prune-", suffix=".yml")
-    handle_out, encrypted = tempfile.mkstemp(dir=directory, prefix=".vault-", suffix=".tmp")
-    os.close(handle_out)
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as out:
-            out.write(text)
-        result = subprocess.run(
-            [vault_bin, "encrypt", "--output", encrypted, plain], capture_output=True
-        )
-        if result.returncode != 0:
-            return result.returncode, result.stderr.decode("utf-8", "replace").strip()
-        if subprocess.run([vault_bin, "view", encrypted], capture_output=True).stdout.decode() != text:
-            return 1, "the encrypted result did not decrypt back to the edited text"
-        mode = os.stat(vault_path).st_mode & 0o777
-        os.chmod(encrypted, mode)
-        os.replace(encrypted, vault_path)
-        return 0, ""
-    finally:
-        for leftover in (plain, encrypted):
-            if os.path.exists(leftover):
-                os.unlink(leftover)
 
 
 def read_keys(path):
@@ -113,7 +72,6 @@ def main(argv=None):
     parser.add_argument("--keys-file", help="file with one key per line (# comments allowed)")
     parser.add_argument("--backup-dir", help="directory for the encrypted vault backup")
     parser.add_argument("--dry-run", action="store_true", help="report what would be removed")
-    parser.add_argument("--ansible-vault", help="ansible-vault binary (default: $ANSIBLE_VAULT_BIN or PATH)")
     args = parser.parse_args(argv)
 
     keys = list(args.key)
@@ -129,17 +87,15 @@ def main(argv=None):
         print(f"no vault at {path}; nothing to prune")
         return 0
 
-    vault_bin = args.ansible_vault or os.environ.get("ANSIBLE_VAULT_BIN") or "ansible-vault"
     before = fingerprint(path)
-    rc, original = decrypt(vault_bin, path)
-    if rc != 0:
-        print(f"could not decrypt {path}", file=sys.stderr)
-        return rc
-
     try:
+        original = read_plaintext(path)
         original_text = original.decode("utf-8")
     except UnicodeDecodeError:
         print(f"{path} is not a UTF-8 vault", file=sys.stderr)
+        return 1
+    except Exception as error:  # noqa: BLE001 - the CLI must show a clean error
+        print(f"could not decrypt {path}: {error}", file=sys.stderr)
         return 1
 
     content = original_text if original_text.endswith("\n") else original_text + "\n"
@@ -166,9 +122,10 @@ def main(argv=None):
         return 1
 
     backup_path = backup(path, args.backup_dir)
-    rc, detail = encrypt(vault_bin, pruned_text, path)
-    if rc != 0:
-        print(f"refusing to write the vault: encryption failed ({detail or 'no detail'})", file=sys.stderr)
+    try:
+        write_encrypted(path, pruned_text.encode("utf-8"))
+    except Exception as error:  # noqa: BLE001
+        print(f"refusing to write the vault: encryption failed ({error})", file=sys.stderr)
         return 1
     print("pruned: " + ", ".join(present))
     print(f"backup: {backup_path}")
