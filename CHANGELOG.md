@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.2](https://github.com/cwbitz/netbird-management-iac/compare/v4.0.1...v4.0.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **scripts:** resolve the ansible interpreter from either ansible binary ([#61](https://github.com/cwbitz/netbird-management-iac/issues/61)) ([ad66876](https://github.com/cwbitz/netbird-management-iac/commit/ad6687670d6dd43e4e34c6000f5ce0e6898313e4))
+
 ## [4.0.1](https://github.com/cwbitz/netbird-management-iac/compare/v4.0.0...v4.0.1) (2026-12-09)
 
 
