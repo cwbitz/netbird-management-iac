@@ -24,6 +24,16 @@
       empty so the local receiver is the only destination.
   when: alloy_verify_receiver_enabled | bool
 
+- name: "Monitoring | Wait for a busy package-manager lock instead of failing"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: apt_lock_timeout
+
+- name: "Monitoring | Ensure the APT package cache is usable"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: apt_cache
+
 - name: "Monitoring | Ensure gnupg is present"
   ansible.builtin.apt:
     name: gnupg
