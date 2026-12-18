@@ -11,23 +11,23 @@
 # HOST=<name> still deploys it.
 is_test_host: false
 
-# --- SSH connection identities ------------------------------------------------
-# Account name and key paths are non-secret (passwords stay in vault.yml).
-# The optional human `admin` account may be renamed; `iac` is a fixed name. It is
-# created only while create_admin_user is true (it always gets a password,
-# generated into vault.yml when empty, plus any configured key).
-create_admin_user: false
-admin_username: "admin"
-ssh_keys:
+# --- Users -------------------------------------------------------------------
+# Identity contract (root/admin/iac): ssh key paths and the admin account.
+# Passwords stay in vault.yml; the role consumes the vault names at the use site.
+users:
   root:
-    pubkey: ""
-    privkey: ""
-  admin:
-    pubkey: ""
-    privkey: ""
+    ssh:
+      public_key: ""
+      private_key: ""
   iac:
-    pubkey: ""
-    privkey: ""
+    ssh:
+      public_key: ""
+      private_key: ""
+  admin:
+    create: false
+    name: zach
+    ssh:
+      public_key: ""
 # Lifetime of the identities loaded into the control node's ssh-agent
 # (OpenSSH duration, e.g. 8h, 1d, 30m; 0 keeps them until the agent exits).
 agent_key_lifetime: "8h"
@@ -50,16 +50,17 @@ mirrors:
 # Escape hatch: run the deploy as root instead of the service account.
 allow_root_login: false
 
-# --- SSH hardening (make deploy TAGS=sshd) ------------------------------------
-# Key-only SSH administration, opt-in (make deploy TAGS=sshd). Enable it only
-# once a keyed login works for `iac` (or root when that is the only admin
-# path); the role verifies that and rolls back otherwise.
+# --- SSH hardening (applied by playbooks/site.yml) ----------------------------
+# `roles/sshd` runs on every deploy. It closes password and keyboard-interactive
+# logins by default and refuses to apply a policy that removes the only keyed
+# login; the role verifies the effective `sshd -T` policy and rolls back on
+# failure. Set `sshd.password_authentication: true` to keep password login.
 sshd:
-  hardening_enabled: false
-  # Root SSH policy, applied only while the hardening toggle above is true: "no"
-  # disables root SSH; "prohibit-password" keeps root reachable by public key
-  # only (needed on a host administered only through root).
+  # Root SSH policy: "no" disables root SSH; "prohibit-password" keeps root
+  # reachable by public key only (for a host administered only through root).
   permit_root_login: "no"
+  password_authentication: false
+  kbd_interactive_authentication: false
 
 # --- Host firewall -------------------------------------------------------------
 # Default-deny inbound, opt-in (make deploy TAGS=firewall). Keeps the public
@@ -101,9 +102,10 @@ monitoring:
   crowdsec:
     enabled: false
     # Serve the central CrowdSec web UI: create its read-only machine account on
-    # this LAPI. The password is generated into this host's vault as
-    # vault_crowdsec_webui_machine_password when the vault has none, and copied
-    # into the reading project's vault mapping.
+    # this LAPI (listening on the overlay address, `:8080`, reachable by the
+    # reading project's web UI over the mesh). The password is generated into
+    # this host's vault as vault_crowdsec_webui_machine_password when empty, and
+    # copied into the reading project's vault mapping.
     generate_webui_machine_password: false
     # CrowdSec blocklist importer (optional; runs next to the local LAPI).
     # embedded ~= 20k high-confidence IPs, server = conservative server set,
@@ -176,7 +178,8 @@ server:
   server_ready_retries: 120
   tls_wait_retries: 24
   # Extra management addresses trusted as a reverse proxy (external proxy
-  # setups); Traefik is covered by traefik_ip. Example: ["203.0.113.20/32"].
+  # setups, added to both trustedHTTPProxies and trustedPeers); Traefik is
+  # covered by traefik_ip. Example: ["203.0.113.20/32"].
   trusted_peers: []
   # Lifetime (days) of the 'admin' service-user PAT minted by the first-owner
   # bootstrap (NetBird caps PATs at 365 days).

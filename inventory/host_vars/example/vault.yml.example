@@ -9,19 +9,19 @@
 # ==============================================================================
 
 # --- SSH connection identity -------------------------------------------------
-# host-bootstrap probes [iac, admin, root] and connects as the first that
-# works. Account names and key paths are non-secret and live in the main.yml next
-# to this file (admin_username, ssh_keys.<id>.{pubkey,privkey}); this file
-# holds only the passwords. An identity becomes key-only once its public-key path
-# is set there (empty is ignored; keys are never generated).
+# host-bootstrap probes [iac, root] and connects as the first that works. Account
+# names and key paths are non-secret and live in the main.yml next to this file
+# (users.<id>.ssh.public_key / private_key, users.admin.create/name); this file
+# holds only the passwords. Account passwords are hashed on the host with a
+# per-account random salt and never rotated on re-runs.
 vault_host_root_password: ""
 # The optional human 'admin' operator account is created only when
-# create_admin_user is true in main.yml; it always gets a password (generated
+# users.admin.create is true in main.yml; it always gets a password (generated
 # here when left empty) plus any configured key.
 vault_host_admin_password: ""
-# The `iac` automation account name is fixed (`iac`); it uses key auth when
-# its public key is set, otherwise a password from vault_host_iac_password
-# (generated here when left empty).
+# The `iac` automation account is fixed (`iac`); it uses key auth when
+# users.iac.ssh.public_key is set and also keeps this PAM password for console
+# recovery (generated here when left empty).
 vault_host_iac_password: ""
 
 # --- Optional first-owner bootstrap ------------------------------------------
@@ -47,9 +47,9 @@ vault_owner_password: ""
 #   vault_relay_auth_secret                 relay auth secret (auto-generated
 #                                           internal; leave unedited)
 #   vault_owner_password                    first owner password
-#   vault_host_iac_password             service account password (only when
-#                                           no public key is given)
-#   vault_host_admin_password               admin password (only when
-#                                           create_admin_user is true)
+#   vault_host_iac_password                 service account PAM password
+
+#   vault_host_admin_password               admin PAM password (only when
+#                                           users.admin.create is true)
 # Back up both this file and the host data; only vault_datastore_encryption_key is
 # unrecoverable if lost.

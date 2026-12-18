@@ -1,5 +1,5 @@
 ---
-- name: Probe the SSH identities (iac -> admin -> root)
+- name: Probe the SSH identities (iac -> root)
   hosts: localhost
   connection: local
   become: false
@@ -10,6 +10,8 @@
     netbird_target: "{{ hostvars[bootstrap_target] | default({}) }}"
     probe_host: "{{ netbird_target.ansible_host | default('') }}"
     probe_port: "{{ netbird_target.ansible_port | default(22) }}"
+    probe_identities: ['iac', 'root']
+    probe_credentials_dir: "{{ playbook_dir }}/../.cache/ansible/probe-credentials"
   tasks:
     - name: "Probe | Assert a bootstrap target was resolved"
       ansible.builtin.assert:
@@ -21,83 +23,127 @@
           `make deploy HOST=<inventory name>` (or -e bootstrap_host=...);
           it defaults to the single management host.
 
+    - name: "Probe | Ensure the credential staging directory exists"
+      ansible.builtin.file:
+        path: "{{ probe_credentials_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: "Probe | Stage the identity credentials on the control node"
+      ansible.builtin.copy:
+        content: |
+          {% for id in probe_identities %}
+          PROBE_{{ id | upper }}_USER={{ ('iac' if id == 'iac' else 'root') | quote }}
+          PROBE_{{ id | upper }}_PW={{ netbird_target['users_' ~ id ~ '_pam_password'] | quote }}
+          PROBE_{{ id | upper }}_KEY={{ netbird_target.users[id].ssh.private_key | quote }}
+          {% endfor %}
+          PROBE_IDENTITIES={{ probe_identities | map('upper') | join(' ') | quote }}
+        dest: "{{ probe_credentials_dir }}/{{ bootstrap_target }}.env"
+        mode: "0600"
+      no_log: true
+      changed_when: false
+
     - name: "Probe | Try each identity over SSH"
       ansible.builtin.shell: |
         set -u
         set -o pipefail
+        set -a
+        . "$PROBE_CREDENTIALS_FILE"
+        set +a
         HOST="{{ probe_host }}"; PORT="{{ probe_port }}"
         # Hard per-attempt cap: ConnectTimeout only bounds the TCP connect, not
         # the auth exchange, so a stalled link can otherwise hang the probe.
         CMD_TIMEOUT=20
+        # ssh stderr is kept per attempt so a refused host key is reported as
+        # itself instead of as a credential failure (it carries no secret).
+        err="$(mktemp)"
+        trap 'rm -f "$err"' EXIT
+        hostkey_problem=0
         try_identity() {
           id="$1"
           user=$(eval echo "\$PROBE_${id}_USER")
           pw=$(eval echo "\$PROBE_${id}_PW")
           key=$(eval echo "\$PROBE_${id}_KEY")
           [ -z "$user" ] && return 1
+          key="${key/#\~/$HOME}"
           kopt=""; [ -n "$key" ] && kopt="-i $key"
           base="-o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 -o Port=$PORT"
           base="$base -o PreferredAuthentications=publickey,password -o NumberOfPasswordPrompts=1"
-          # A non-root account must prove it can escalate: `iac` is NOPASSWD by
-          # contract, and `admin` may use password sudo, so each is probed before
-          # it is chosen over root.
           remote="true"
           if [ "$id" = "IAC" ]; then
             remote="sudo -n true"
-          elif [ "$id" = "ADMIN" ] && [ -z "$pw" ]; then
-            remote="sudo -n true"
           fi
           if [ -n "$pw" ]; then
-            if [ "$id" = "ADMIN" ]; then
-              printf '%s\n' "$pw" \
-                | SSHPASS="$pw" timeout "$CMD_TIMEOUT" \
-                  sshpass -e ssh $base $kopt "$user@$HOST" \
-                  "sudo -S -p '' true" >/dev/null 2>&1 && return 0
-            else
-              SSHPASS="$pw" timeout "$CMD_TIMEOUT" sshpass -e ssh $base $kopt "$user@$HOST" "$remote" >/dev/null 2>&1 && return 0
-            fi
+            SSHPASS="$pw" timeout "$CMD_TIMEOUT" sshpass -e ssh $base $kopt "$user@$HOST" "$remote" >/dev/null 2>"$err" && return 0
           else
-            timeout "$CMD_TIMEOUT" ssh $base -o BatchMode=yes $kopt "$user@$HOST" "$remote" >/dev/null 2>&1 && return 0
+            timeout "$CMD_TIMEOUT" ssh $base -o BatchMode=yes $kopt "$user@$HOST" "$remote" >/dev/null 2>"$err" && return 0
+          fi
+          if grep -qE 'REMOTE HOST IDENTIFICATION HAS CHANGED|Host key verification failed' "$err"; then
+            hostkey_problem=1
           fi
           return 1
         }
-        for id in IAC ADMIN ROOT; do
+        for id in ${PROBE_IDENTITIES:-IAC ROOT}; do
           if try_identity "$id"; then echo "$id"; exit 0; fi
         done
+        [ "$hostkey_problem" -eq 1 ] && echo HOSTKEY
         exit 1
       args:
         executable: /bin/bash
       environment:
-        PROBE_IAC_USER: "{{ netbird_target.ssh_identities.iac.user }}"
-        PROBE_IAC_PW: "{{ netbird_target.ssh_identities.iac.password }}"
-        PROBE_IAC_KEY: "{{ netbird_target.ssh_identities.iac.privkey }}"
-        PROBE_ADMIN_USER: "{{ netbird_target.ssh_identities.admin.user }}"
-        PROBE_ADMIN_PW: "{{ netbird_target.ssh_identities.admin.password }}"
-        PROBE_ADMIN_KEY: "{{ netbird_target.ssh_identities.admin.privkey }}"
-        PROBE_ROOT_USER: "{{ netbird_target.ssh_identities.root.user }}"
-        PROBE_ROOT_PW: "{{ netbird_target.ssh_identities.root.password }}"
-        PROBE_ROOT_KEY: "{{ netbird_target.ssh_identities.root.privkey }}"
+        PROBE_CREDENTIALS_FILE: "{{ probe_credentials_dir }}/{{ bootstrap_target }}.env"
       register: probe
       changed_when: false
       no_log: true
       failed_when: false
+
+    - name: "Probe | Remove the staged identity credentials"
+      ansible.builtin.file:
+        path: "{{ probe_credentials_dir }}/{{ bootstrap_target }}.env"
+        state: absent
+      no_log: true
+      changed_when: false
+
+    - name: "Probe | Fail on a changed or unverifiable host key"
+      ansible.builtin.assert:
+        that:
+          - probe.rc == 0
+        fail_msg: >-
+          SSH refused {{ probe_host }}:{{ probe_port }} before trying any
+          credentials: the host key it presents does not match the recorded one.
+          Verify the new fingerprint out of band, then re-run with REBUILD=1
+          (after a host rebuild) or `make hostkeys FORCE=1`. Drop the stale
+          entry with `ssh-keygen -f ~/.ssh/known_hosts -R {{ probe_host }}` only
+          after that verification.
+      when: probe.stdout | trim == 'HOSTKEY'
 
     - name: "Probe | Fail if no identity can connect"
       ansible.builtin.assert:
         that:
           - probe.rc == 0
         fail_msg: >-
-          Could not log in as iac, admin or root with
-          the configured credentials. Check inventory/host_vars/<host>/vault.yml
-          for the passwords (vault_{iac,admin,root}_password) and the main.yml next to
-          it for the key paths (host_<id>_ssh_privkey_file), plus the host.
+          Could not log in as iac or root with the configured credentials.
+          Check inventory/host_vars/<host>/vault.yml for the passwords
+          (vault_host_iac_password, vault_host_root_password) and the main.yml
+          next to it for the key paths (users.iac.ssh.private_key,
+          users.root.ssh.private_key), plus the host.
+      when: probe.stdout | trim != 'HOSTKEY'
 
     - name: "Probe | Record the working identity"
       ansible.builtin.set_fact:
         probe_identity: "{{ probe.stdout | trim }}"
     - name: "Probe | Resolve the chosen connection settings"
       ansible.builtin.set_fact:
-        probe_chosen: "{{ netbird_target.ssh_identities[probe_identity | lower] }}"
+        probe_chosen: >-
+          {{ {'user': 'iac',
+              'password': netbird_target.users_iac_pam_password,
+              'privkey': netbird_target.users.iac.ssh.private_key,
+              'become': true}
+             if (probe_identity | lower) == 'iac' else
+             {'user': 'root',
+              'password': netbird_target.users_root_pam_password,
+              'privkey': netbird_target.users.root.ssh.private_key,
+              'become': false} }}
 
     - name: "Probe | Register the probed identity on the target host"
       ansible.builtin.add_host:
@@ -285,7 +331,9 @@
     - name: "Bootstrap | Resolve the service account settings"
       ansible.builtin.set_fact:
         bootstrap_service_user: "iac"
-        bootstrap_use_key: "{{ ((ssh_keys | default({}, true)).iac | default({}, true)).pubkey | default('', true) | length > 0 }}"
+        bootstrap_use_key: >-
+          {{ ((((users | default({}, true)).iac | default({}, true)).ssh | default({}, true)).public_key
+              | default('', true) | string | trim | length) > 0 }}
 
     - name: "Bootstrap | Provision a service-account password (no key supplied)"
       ansible.builtin.include_role:
@@ -317,8 +365,9 @@
 
     - name: "Bootstrap | Resolve the admin identity settings"
       ansible.builtin.set_fact:
-        bootstrap_admin: "{{ ssh_identities.admin }}"
-        bootstrap_admin_defined: "{{ create_admin_user | default(false) | bool }}"
+        bootstrap_admin: >-
+          {{ {'user': users.admin.name} }}
+        bootstrap_admin_defined: "{{ users.admin.create | default(false) | bool }}"
 
     - name: "Bootstrap | Provision the admin password (enabled, none supplied)"
       ansible.builtin.include_role:
@@ -353,10 +402,11 @@
       ansible.builtin.set_fact:
         bootstrap_pubkey_specs: >-
           {%- set ns = namespace(specs=[]) -%}
-          {%- for id, ident in ssh_identities.items() -%}
+          {%- for id, ident in users.items() -%}
           {%-   if (id != 'admin' or (bootstrap_admin_defined | default(false) | bool))
-                 and (ident.pubkey | default('', true) | string | trim) | length > 0 -%}
-          {%-     set ns.specs = ns.specs + [{'id': id, 'user': ident.user, 'path': ident.pubkey}] -%}
+                 and (ident.ssh.public_key | default('', true) | string | trim) | length > 0 -%}
+          {%-     set user_name = 'root' if id == 'root' else ('iac' if id == 'iac' else ident.name) -%}
+          {%-     set ns.specs = ns.specs + [{'id': id, 'user': user_name, 'path': ident.ssh.public_key}] -%}
           {%-   endif -%}
           {%- endfor -%}
           {{ ns.specs }}
@@ -391,12 +441,12 @@
           - bootstrap_pubkey_users.results | default([])
             | selectattr('msg', 'defined') | selectattr('msg', 'ne', '') | list | length == 0
         fail_msg: >-
-          host_<id>_ssh_pubkey_file is set for account(s) that are not managed
+          users.<id>.ssh.public_key is set for account(s) that are not managed
           by this bootstrap and do not exist on {{ inventory_hostname }}:
           {{ bootstrap_pubkey_users.results | default([])
              | selectattr('msg', 'defined') | selectattr('msg', 'ne', '')
              | map(attribute='pubkey_spec.user') | join(', ') }}.
-          Only the root, service (ansible) and explicitly configured admin
+          Only the root, service (iac) and explicitly configured admin
           accounts are provisioned; clear the pubkey path(s) or create the
           account(s) first.
       when: bootstrap_pubkey_specs | length > 0
@@ -449,25 +499,20 @@
         - (bootstrap_sudo_nopasswd_users | length
            + bootstrap_sudo_password_users | length) > 0
 
-    - name: "Bootstrap | Grant the automation account passwordless sudo"
+    - name: "Bootstrap | Grant the sudo accounts their policy"
       ansible.builtin.copy:
-        content: "{{ item }} ALL=(ALL) NOPASSWD:ALL\n"
-        dest: "/etc/sudoers.d/90-netbird-{{ item }}"
+        content: |
+          {% for line in bootstrap_sudo_nopasswd_users %}{{ line }} ALL=(ALL) NOPASSWD: ALL
+          {% endfor %}{% for line in bootstrap_sudo_password_users %}{{ line }} ALL=(ALL) ALL
+          {% endfor %}
+        dest: "/etc/sudoers.d/iac"
         owner: root
         group: root
         mode: "0440"
         validate: "visudo -cf %s"
-      loop: "{{ bootstrap_sudo_nopasswd_users }}"
-
-    - name: "Bootstrap | Grant the admin account password sudo"
-      ansible.builtin.copy:
-        content: "{{ item }} ALL=(ALL) ALL\n"
-        dest: "/etc/sudoers.d/90-netbird-{{ item }}"
-        owner: root
-        group: root
-        mode: "0440"
-        validate: "visudo -cf %s"
-      loop: "{{ bootstrap_sudo_password_users }}"
+      when:
+        - (bootstrap_sudo_nopasswd_users | length
+           + bootstrap_sudo_password_users | length) > 0
 
     - name: "Bootstrap | Report the outcome"
       ansible.builtin.debug:
@@ -475,6 +520,6 @@
           Probed as '{{ probe_identity }}'. Service account
           '{{ bootstrap_service_user }}'{{ " and admin account '" ~ bootstrap_admin.user ~ "'"
           if bootstrap_admin_defined | bool else "" }} should exist; subsequent
-          runs connect as defined by ssh_identities, with the passwords in
+          runs connect as defined by users, with the passwords in
           inventory/host_vars/{{ inventory_hostname }}/vault.yml and the key
           paths in the main.yml next to it.

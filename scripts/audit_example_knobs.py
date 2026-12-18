@@ -49,12 +49,15 @@ INTERNAL = {
     "traefik_image", "traefik_version",
     "network_name", "network_subnet", "network_gateway", "traefik_ip",
     "netbird_project_name",
+    "users", "users_shell", "users_sudoers_file",
+    "users_root_pam_password", "users_admin_pam_password", "users_iac_pam_password",
+    "sshd_cfg", "sshd_permit_root_login",
+    "sshd_password_authentication", "sshd_kbd_interactive_authentication",
 }
 VAULT_BOUND: set[str] = set()
 DERIVED = {"apt_security_mirror", "netbird_peer_setup_key", "owner_entry", "owner_email", "owner_name"}
 EXTRA = {
-    "mirrors", "ssh_keys", "timezone", "allow_root_login",
-    "create_admin_user", "admin_username", "is_test_host",
+    "mirrors", "timezone", "allow_root_login", "is_test_host",
 }
 
 EXAMPLE_REL = "inventory/host_vars/example/main.yml"
