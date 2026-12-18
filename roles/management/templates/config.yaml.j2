@@ -34,14 +34,15 @@ server:
       - "http://localhost:53000/"
 
   reverseProxy:
+{% set proxy_prefixes = ([traefik_ip ~ '/32'] + (trusted_peers | default([]))) | unique | list %}
     trustedHTTPProxies:
-      - "{{ traefik_ip }}/32"
-{% if trusted_peers | length > 0 %}
-    trustedPeers:
-{% for peer in trusted_peers %}
+{% for peer in proxy_prefixes %}
       - "{{ peer }}"
 {% endfor %}
-{% endif %}
+    trustedPeers:
+{% for peer in proxy_prefixes %}
+      - "{{ peer }}"
+{% endfor %}
 
   store:
     engine: "sqlite"
