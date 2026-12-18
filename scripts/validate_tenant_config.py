@@ -12,7 +12,7 @@ duplicate names. Cross-resource references that only the live account can settle
 
 Standard library only (like the other scripts/), so a plain `python3` can run it.
 
-Usage: validate_tenant_config.py <vars.json>   # exit 1 with a report on failure
+Usage: validate_tenant_config.py <vars.json | ->   # '-' reads JSON from stdin; exit 1 with a report on failure
 """
 from __future__ import annotations
 
@@ -521,13 +521,17 @@ def validate_users(state: dict, report: Report) -> None:
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
-        print("Usage: validate_tenant_config.py <vars.json>", file=sys.stderr)
+        print("Usage: validate_tenant_config.py <vars.json | ->", file=sys.stderr)
         return 2
     try:
-        with open(argv[1], encoding="utf-8") as handle:
-            state = json.load(handle)
+        if argv[1] == "-":
+            state = json.load(sys.stdin)
+        else:
+            with open(argv[1], encoding="utf-8") as handle:
+                state = json.load(handle)
     except (OSError, json.JSONDecodeError) as error:
-        print(f"validate_tenant_config: cannot read {argv[1]}: {error}", file=sys.stderr)
+        source = "stdin" if argv[1] == "-" else argv[1]
+        print(f"validate_tenant_config: cannot read {source}: {error}", file=sys.stderr)
         return 2
     if not isinstance(state, dict):
         print("validate_tenant_config: the input must be a JSON object", file=sys.stderr)
