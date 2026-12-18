@@ -1,5 +1,23 @@
 # Changelog
 
+## [5.0.0](https://github.com/cwbitz/netbird-management-iac/compare/v4.0.3...v5.0.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* **users:** adopt shared users and sshd policy contract ([#65](https://github.com/cwbitz/netbird-management-iac/issues/65))
+
+### Features
+
+* **users:** adopt shared users and sshd policy contract ([#65](https://github.com/cwbitz/netbird-management-iac/issues/65)) ([5975b59](https://github.com/cwbitz/netbird-management-iac/commit/5975b59083377fa3c3a216f6bcf04477dbe33ddf))
+
+
+### Bug Fixes
+
+* **make:** resolve deployable hosts for rebuild reset and tenant targets ([#70](https://github.com/cwbitz/netbird-management-iac/issues/70)) ([7dbf7d3](https://github.com/cwbitz/netbird-management-iac/commit/7dbf7d3faad80ad94f9063b84f8f7bf60a2d6e48))
+* **monitoring:** bind CrowdSec LAPI and Alloy to the overlay ([#66](https://github.com/cwbitz/netbird-management-iac/issues/66)) ([76d83e2](https://github.com/cwbitz/netbird-management-iac/commit/76d83e2518f7d04149151bc8e55aa3f6642e1cb9))
+* **tenant:** validate desired state before API calls and reject unknown knobs ([#69](https://github.com/cwbitz/netbird-management-iac/issues/69)) ([465e7f8](https://github.com/cwbitz/netbird-management-iac/commit/465e7f8242b05d9ab9b9af19e1e7f321b5a3294a))
+
 ## [4.0.3](https://github.com/cwbitz/netbird-management-iac/compare/v4.0.2...v4.0.3) (2026-12-18)
 
 
