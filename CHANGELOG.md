@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.0.1](https://github.com/cwbitz/netbird-management-iac/compare/v5.0.0...v5.0.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **apt:** ensure a usable package cache before package installs ([#72](https://github.com/cwbitz/netbird-management-iac/issues/72)) ([e81e7c0](https://github.com/cwbitz/netbird-management-iac/commit/e81e7c001f4ff4f005c686d491fc34fdcbb4755a))
+
 ## [5.0.0](https://github.com/cwbitz/netbird-management-iac/compare/v4.0.3...v5.0.0) (2026-12-18)
 
 
