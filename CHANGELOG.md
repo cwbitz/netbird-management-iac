@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.3](https://github.com/cwbitz/netbird-management-iac/compare/v4.0.2...v4.0.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* **ci:** treat pre-1.0 minor bumps as potentially breaking ([#63](https://github.com/cwbitz/netbird-management-iac/issues/63)) ([cb3ad3d](https://github.com/cwbitz/netbird-management-iac/commit/cb3ad3dbafce017922686d62b95582d686b87293))
+
 ## [4.0.2](https://github.com/cwbitz/netbird-management-iac/compare/v4.0.1...v4.0.2) (2026-12-09)
 
 
