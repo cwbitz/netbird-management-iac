@@ -19,7 +19,8 @@ The collection's `configure` role reads raw YAML (no templating), so the play
 renders the variables into a generated, gitignored directory
 (`.cache/tenant_config/<host>/`) and passes it as `config_dir`; `commit` / `strict`
 come from `tenant_commit` / `tenant_strict` (both default `false` = preview).
-Plain names are resolved to IDs. Users/service users use the separate
+The render is idempotent: unchanged desired state produces no Ansible changes on
+a re-run. Plain names are resolved to IDs. Users/service users use the separate
 `netbird_user` module (applied afterwards) and their `auto_groups` take plain group
 names.
 
@@ -33,10 +34,10 @@ Requires a valid `vault_service_admin_access_token` (see `AGENTS.md`).
 
 ## Value gate
 
-Before rendering, the play dumps the effective variables (after templating) to
-`.cache/tenant_config/<host>/_validate.json` and runs
-`scripts/validate_tenant_config.py` against them. Plan and apply both fail with
-a per-field report when a value is unusable:
+Before any API call or rendering, the play validates the effective variables
+(after templating) through the stdin input of
+`scripts/validate_tenant_config.py` and fails with a per-field report when a
+value is unusable. Plan and apply both use the same gate:
 
 - wrong types (e.g. a boolean written as `"true"`), unknown `netbird_settings`
   keys (typos), non-positive durations, non-bool flags;

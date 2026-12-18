@@ -1,9 +1,8 @@
 # Dashboard
 
 The NetBird web UI runs as the `netbirdio/dashboard` container, routed by Traefik
-at `Host(<domain>)` (see [traefik.md](traefik.md)). Upstream publishes only moving
-tags (`latest` / `sha-*` / `pr-*`), so `dashboard_version` is `latest` and cannot
-be pinned or tracked by Renovate.
+at `Host(<domain>)` (see [traefik.md](traefik.md)). The image is pinned by
+`dashboard_version` in `roles/management/vars/main.yml` and tracked by Renovate.
 
 `roles/management` renders `dashboard.env`
 (`roles/management/templates/dashboard.env.j2`):

@@ -13,8 +13,7 @@ Self-hosted NetBird, deployed as code
 </div>
 
 - **Embedded Dex IdP** — local users out of the box, no external IdP required.
-- **Pinned server image** (Renovate-tracked); the dashboard only ships moving tags
-  upstream, so it follows `latest`.
+- **Pinned server and dashboard images** (Renovate-tracked).
 - **Tenant as code** — groups, policies, networks, DNS, setup keys, users and more
   applied to the server's REST API via `make plan` / `make apply`.
 
@@ -70,8 +69,9 @@ server, then applies the tenant state (`TAGS=...` keeps it server-only).
 `HOST=<name>` narrows every step to that host, e.g.
 `make deploy HOST=<hostname> TAGS=netbird`. Deploys run as a non-root service
 account. Hosts marked `is_test_host: true` are skipped by `make deploy`/`dry-run`
-unless named explicitly with `HOST=<name>`. Connections, secrets and the
-first-owner bootstrap are covered in the [runbook](docs/RUNBOOK.md).
+unless named explicitly with `HOST=<name>`. The first `make dry-run` needs a
+bootstrapped host (run `make deploy` once so `iac` and its key exist). Connections,
+secrets and the first-owner bootstrap are covered in the [runbook](docs/RUNBOOK.md).
 
 ## Node type
 
@@ -89,7 +89,7 @@ defaulting to the single management node.
 | Tenant config-as-code (groups, policies, networks, DNS, setup keys, users, ...) | per-host vars | [Runbook §4](docs/RUNBOOK.md) |
 | Host monitoring & security (node_exporter, CrowdSec, Alloy) | `monitoring.node_exporter.enabled: true` | [Runbook §5](docs/RUNBOOK.md) |
 | Host firewall (default-deny inbound; mesh contract 80/443/tcp, 3478/udp) | `firewall.enabled: true` | [Runbook §5b](docs/RUNBOOK.md) |
-| SSH hardening (key-only admin; root policy via `sshd.permit_root_login`) | `sshd.hardening_enabled: true` | [Runbook §5b](docs/RUNBOOK.md) |
+| SSH hardening (key-only admin by default; root policy via `sshd.permit_root_login`) | applied by `site.yml` (`sshd.*`) | [Runbook §5b](docs/RUNBOOK.md) |
 | Region-restricted APT / Docker mirrors | `mirrors.apt`, `mirrors.docker_registry` | [Runbook §6](docs/RUNBOOK.md) |
 | External identity providers (OIDC) | Dashboard / API | [`docs/IDP.md`](docs/IDP.md) |
 
@@ -103,7 +103,7 @@ roles/management     # defaults (image pins), tasks, templates/
 roles/agent          # NetBird agent container (overlay join for monitoring)
 roles/monitoring     # optional host security + exporters (+ the agent role)
 roles/firewall       # optional base firewall (nftables; the mesh port contract)
-roles/sshd           # optional key-only SSH (sshd drop-in)
+roles/sshd           # SSH policy drop-in (managed on every deploy)
 roles/helpers/       # shared vault-secret provisioning
 docs/RUNBOOK.md      # operations runbook (deploy, rollback)
 docs/IDP.md          # external identity providers (runtime, not managed here)
