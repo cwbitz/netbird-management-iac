@@ -296,8 +296,9 @@ this project's vars/vault. Rules:
   re-enables it. That is an explicit, visible action; there is no standing bypass.
 - **Release PRs take the same path.** release-please opens one on
   `release-please--branches--main`, and the `release-please` workflow enables
-  auto-merge for a non-major version; a major release stays open for a manual
-  merge.
+  auto-merge for a patch release and, once the project is at `1.0.0` or later, a
+  minor release; a major release — and a pre-1.0 minor, where a feature and a
+  breaking change both bump the minor — stays open for a manual merge.
 
 ## Important gotchas
 
