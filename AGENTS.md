@@ -64,7 +64,7 @@ this project's vars/vault. Rules:
   when the user leaves them empty and passes TO the host
   (`vault_datastore_encryption_key`, `vault_session_cookie_encryption_key`,
   `vault_relay_auth_secret`, `vault_owner_password`, `vault_host_iac_password`,
-  `vault_host_admin_password` (only when `create_admin_user` is set)), and the
+  `vault_host_admin_password` (only when `users.admin.create` is true)), and the
   secrets the host returns (see below). Every non-secret value — the ACME
   contact email (`server.acme_email`), the first owner (the `netbird_users` entry with
   `role: owner`), hostnames, URLs, paths and toggles — lives in the `main.yml`
@@ -78,10 +78,10 @@ this project's vars/vault. Rules:
   (regenerating them only drops sessions / re-auths the relay; they must match
   across instances only for HA or an external relay, both out of scope here).
   Each identity may set a password (here) and/or a private key path (non-secret,
-  in `main.yml`); SSH prefers the key, then the password. An optional public key
-  file (`host_*_ssh_pubkey_file`, also in `main.yml`) is
-  authorized for that account by `make deploy` when set. Because these are
-  inputs, set them here to bring your own value (e.g. a datastore key after a reinstall).
+  in `main.yml`); SSH prefers the key, then the password. The public key path
+  (`users.<id>.ssh.public_key`, also in `main.yml`) is authorized for that
+  account by `make deploy` when set. Because these are inputs, set them here to
+  bring your own value (e.g. a datastore key after a reinstall).
   Schema reference: `inventory/host_vars/example/vault.yml.example`.
   Secrets the host returns are stored here too (written by the role, never by
   hand): `vault_service_admin_access_token` (the `admin` service-user PAT,
@@ -101,7 +101,8 @@ this project's vars/vault. Rules:
   plus one `vault_<setup-key-name>` per `netbird_setup_keys` entry. The vault is
   backed up under `backup/vaults/<host>/` first and only the removed key names
   are printed, never a value. Only `deploy` prunes (`dry-run` never touches
-  the vault); a multi-host inventory requires `HOST=<name>`. With an owner entry
+  the vault); more than one deployable host requires `HOST=<name>` (hosts
+  marked `is_test_host: true` are skipped unless named). With an owner entry
   in `netbird_users`, the first-owner bootstrap writes a fresh
   `vault_service_admin_access_token`; the tenant play writes the new
   `vault_<setup-key-name>` values. Without an owner entry, set the PAT manually
@@ -189,9 +190,9 @@ this project's vars/vault. Rules:
 - Host bootstrap (`playbooks/bootstrap.yml`, `make deploy` runs it first so a
   fresh/rebuilt host gets its service account before `site.yml` connects):
   ensures Docker Engine + Compose v2 (installing Docker CE when missing), sets
-  APT/Docker mirrors for region-restricted hosts, and probes [iac, admin, root]
-  to create the `iac` automation account plus the `admin` account when
-  `create_admin_user` is set. The mirror parts are no-ops unless their vars
+  APT/Docker mirrors for region-restricted hosts, and probes [iac, root] to
+  create the `iac` automation account plus the `admin` account when
+  `users.admin.create` is set. The mirror parts are no-ops unless their vars
   are set.
 - The internal `make lint` (`--syntax-check` + `ansible-lint` +
   `scripts/audit_example_knobs.py`, the host-key and repository-privacy checks,
@@ -200,7 +201,9 @@ this project's vars/vault. Rules:
   a complete, value-accurate mirror of every operator knob. The privacy check
   rejects tracked local-only trees, credential files and real addresses or host
   names; CI additionally scans the full history with `gitleaks`.
-- `make dry-run` / `make deploy` — dry-run / deploy. `deploy` is the one-shot
+- `make dry-run` / `make deploy` — dry-run / deploy. The first `make dry-run`
+  needs a bootstrapped host (run `make deploy` once so `iac` and its key exist).
+  `deploy` is the one-shot
   entry point: it runs `bootstrap.yml` (host init), then the server playbook,
   then applies the tenant state (`tenant.yml -e tenant_commit=true`), then
   converges the host monitoring (`monitoring.yml`, which also joins the overlay
@@ -209,22 +212,24 @@ this project's vars/vault. Rules:
   `HOST=<name>` to reach only that host — every playbook in the chain, including
   `hostkeys`, then stays inside that selection. Tags:
   `netbird`, `netbird_preflight`, `netbird_config`, `netbird_deploy`,
-  `netbird_owner`. Two opt-in host-security roles live in the same playbook and
-  have their own tags: `firewall` (default-deny inbound base firewall, see
-  `docs/components/firewall.md`) and `sshd` (key-only SSH,
-  `docs/components/sshd-hardening.md`) — `make deploy TAGS=firewall` / `TAGS=sshd`
-  runs only one of them. Both are off until enabled per host
-  (`firewall.enabled` / `sshd.hardening_enabled`). `REBUILD=1` is the
-  rebuilt-host one-shot: `deploy` and `dry-run` then accept a changed SSH host
-  key (`hostkeys`), drop `.cache/facts` and
+  `netbird_owner`. Host security roles live in the same playbook with their own
+  tags: `firewall` (default-deny inbound base firewall, see
+  `docs/components/firewall.md`, opt-in via `firewall.enabled`) and `sshd`
+  (`roles/sshd`, see `docs/components/sshd-hardening.md`, applied on every
+  `site.yml` run with `sshd.password_authentication` /
+  `sshd.kbd_interactive_authentication` / `sshd.permit_root_login`) —
+  `make deploy TAGS=firewall` / `TAGS=sshd` targets one of them. `REBUILD=1` is
+  the rebuilt-host one-shot: `deploy` and `dry-run` then accept a changed SSH
+  host key (`hostkeys`), drop `.cache/facts` and
   `.cache/tenant_config`, and keep every other behaviour unchanged.
-- `make plan` — tenant config-as-code, **read-only diff** (safe default).
+- `make plan` — tenant config-as-code, **read-only diff** on the server (safe
+  default; the gitignored local render cache is idempotent). Honors `HOST=`.
 - `make apply` — apply the tenant desired state. Requires
-  `vault_service_admin_access_token`. Use it to change tenants without
-  redeploying the server. Both plan and apply first run the local value gate
-  (`scripts/validate_tenant_config.py`) over the effective desired state and fail
-  with a per-field report before rendering or applying it when a value is
-  unusable. Strict
+  `vault_service_admin_access_token`. Honors `HOST=`. Use it to change tenants
+  without redeploying the server. Both plan and apply first run the local value
+  gate (`scripts/validate_tenant_config.py`) over the effective desired state
+  before any API call or rendering and fail with a per-field report when a value
+  is unusable. Strict
   mode (also remove unmanaged resources) is off by
   default — absent, empty, or `false` `tenant_strict` means non-strict; only
   `tenant_strict: true` in `inventory/host_vars/<host>/.config/netbird/tenant.yml`
@@ -233,14 +238,16 @@ this project's vars/vault. Rules:
   because the pinned collection does not retry its API calls; a configuration or
   token error still fails fast.
 - `make monitoring` (hidden from `make help`; `deploy` converges it last) —
-  optional host monitoring + host security (Debian-family):
+  optional host monitoring + host security (Debian-family); honors `HOST=`:
   installs `prometheus-node-exporter`, `crowdsec` (journald-based detection) and
   the `crowdsec-firewall-bouncer` (nftables enforcement), and joins the host to
   the overlay through the shared `agent` role. Opt-in per host by enabling a
   component under `monitoring` in `host_vars/<host>/main.yml`
-  (`node_exporter`, `crowdsec`, `alloy`); default off. node_exporter binds the overlay
-  address only (no local or public listener; a boot drop-in waits for the overlay
-  so the bind survives a reboot). The agent resolves its setup key
+  (`node_exporter`, `crowdsec`, `alloy`); default off. node_exporter,
+  CrowdSec metrics (`:6060`), the CrowdSec LAPI (`:8080`, reachable by the
+  central CrowdSec web UI over the mesh as well as local clients) and Alloy's
+  HTTP endpoint (`:12345`) bind the overlay address only (no public/listener;
+  boot drop-ins wait for the overlay so the binds survive a reboot). The agent resolves its setup key
   (`netbird_peer_setup_key`) from the host's own vault
   (the route-less `rhost_setup_key`, which assigns the `rhost` group and
   grants no exit/LAN routes)
@@ -308,29 +315,28 @@ this project's vars/vault. Rules:
   firewall (`firewall.enabled`) enforces exactly that contract rather than
   replacing it — it defaults to the same three ports and re-verifies them from the
   control node after applying.
-- SSH hardening (`sshd.hardening_enabled`, `roles/sshd`) is **opt-in and
-  self-protecting**: it closes password login, so it refuses to run unless a
+- SSH hardening (`roles/sshd`) is applied by `site.yml` on every deploy and is
+  **self-protecting**: it closes password and keyboard-interactive logins by
+  default (`sshd.password_authentication: false`,
+  `sshd.kbd_interactive_authentication: false`), so it refuses to run unless a
   keyed login survives it — the `iac` account's key, or root's key with
   `sshd.permit_root_login: prohibit-password` — and it reverts itself when a
-  verification fails. Enable it only after `make deploy` has authorized
-  the key. The human `admin` account keeps
-  its password for the console only; give it a public key
-  (`ssh_keys.admin.pubkey`) to keep SSH access.
+  verification fails. Set `sshd.password_authentication: true` to keep password
+  login. The human `admin` account keeps its password for the console only; give
+  it a public key (`users.admin.ssh.public_key`) to keep SSH access.
 - The deploy **requires the non-root service account**: `playbooks/site.yml`
-  asserts `ssh_user != root` (override with `allow_root_login=true`).
-  `make deploy` probes [iac, admin, root] and uses the
-  first that works; when it is not `iac` it creates `iac`. Every explicitly set
-  `ssh_keys.root.pubkey` / `ssh_keys.iac.pubkey` /
-  `ssh_keys.admin.pubkey` is
+  asserts `ansible_user == iac` (override with `allow_root_login=true`).
+  `make deploy` probes [iac, root] and uses the first that works; when it is not
+  `iac` it creates `iac`. Every explicitly set `users.<id>.ssh.public_key` is
   authorized for the matching account (unset ignored, never generated); for
   `iac` a missing key falls back to a password from
-  `vault_host_iac_password` (generated when empty), while key mode omits the
-  password. The optional human `admin` account is created only when
-  `create_admin_user` is set and always gets a password (generated into
-  `vault_host_admin_password` when empty) plus any configured key. Passwords are
-  hashed with a per-account random salt and applied with `update_password: on_create`,
-  so re-runs are idempotent and a host-side password rotation is preserved.
-  `iac` gets passwordless sudo; `admin` gets password sudo (`ALL=(ALL) ALL`).
+  `vault_host_iac_password` (generated when empty). The optional human `admin`
+  account is created only when `users.admin.create` is set and always gets a
+  password (generated into `vault_host_admin_password` when empty) plus any
+  configured key. Passwords are hashed with a per-account random salt and applied
+  with `update_password: on_create`, so re-runs are idempotent and a host-side
+  password rotation is preserved. `iac` gets passwordless sudo; `admin` gets
+  password sudo (`ALL=(ALL) ALL`) in the single `/etc/sudoers.d/iac` drop-in.
 - The vault file must never stay plaintext: `write_vault` always encrypts, and a
   plaintext `vault.yml` (e.g. restored from backup) is re-encrypted on the next
   write by the vault helpers.
@@ -434,8 +440,8 @@ Two layers, and only one of them is executable:
   IdP (local users), optional first-owner bootstrap (which also provisions the
   `admin` service-user PAT for tenant automation), tenant/ACL config-as-code
   (`playbooks/tenant.yml` + per-host vars), optional host monitoring/host
-  security (`playbooks/monitoring.yml`), optional host base firewall and key-only
-  SSH hardening (`roles/firewall` / `roles/sshd`, both opt-in per host).
+  security (`playbooks/monitoring.yml`), optional host base firewall
+  (`roles/firewall`) and SSH policy hardening (`roles/sshd`).
 - **Not codifiable** (inherent): **peers** are enrolled devices (only settings are
   managed; devices re-enroll with setup keys), local-user **passwords** (returned
   once at creation), setup-key/PAT **secret values** (returned once), IdP client
@@ -453,7 +459,7 @@ Two layers, and only one of them is executable:
 - `docs/components/traefik.md` — the built-in reverse proxy / TLS.
 - `docs/components/networking.md` — network & port contract.
 - `docs/components/firewall.md` — the base firewall (port matrix, verification).
-- `docs/components/sshd-hardening.md` — key-only SSH (configurable root policy, rollback).
+- `docs/components/sshd-hardening.md` — SSH policy (password/login knobs, root policy, rollback).
 - `docs/components/data-and-volumes.md` — volumes and encryption keys.
 - `docs/components/tenant-config.md` — tenant config-as-code + collection gotchas.
 - `docs/components/roles.md` — playbooks/roles layout, platform, image baseline.
