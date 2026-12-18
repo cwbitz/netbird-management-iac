@@ -1,12 +1,12 @@
 ---
 # renovate: datasource=docker depName=netbirdio/netbird-server
-server_version: "0.81.3"
+server_version: "0.85.2"
 
 # renovate: datasource=docker depName=netbirdio/dashboard
-dashboard_version: "v2.95.0"
+dashboard_version: "v2.103.0"
 
 # renovate: datasource=docker depName=traefik
-traefik_version: "v3.7.16"
+traefik_version: "v3.8.3"
 
 http_protocol: "https"
 netbird_data_volume: "netbird_data"
