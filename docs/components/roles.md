@@ -39,8 +39,8 @@
   toggle set to `false` off (see [RUNBOOK §5](../RUNBOOK.md)).
 - `roles/helpers/` — a real role (no `tasks/main.yml`), always invoked via
   `include_role` + `tasks_from`: `control_node_prereqs.yml`, `install_docker.yml`,
-  `apt_lock_timeout.yml`, `read_vault.yml` / `write_vault.yml`, and
-  `dispatch_secrets.yml` / `generate_secrets.yml` / `store_secret.yml`.
+  `apt_lock_timeout.yml`, `apt_cache.yml`, `read_vault.yml` / `write_vault.yml`,
+  and `dispatch_secrets.yml` / `generate_secrets.yml` / `store_secret.yml`.
 
 ## Supported platform
 
@@ -48,10 +48,12 @@ Debian-family Linux with Docker Engine + Compose v2. When Docker is missing the
 preflight installs Docker CE via Docker's official install script
 (`https://get.docker.com`; disable with `install_docker: false`, which then fails
 with install guidance). Non-Debian support is best-effort; automatic install is
-Debian-only. On Debian-family hosts the bootstrap and Docker install render
-`/etc/apt/apt.conf.d/99-lock-timeout`, so `apt` waits up to
-`helper_apt_lock_timeout` seconds for a lock held by a concurrent
-`unattended-upgrades` / `apt-daily` run instead of failing.
+Debian-only. On Debian-family hosts the bootstrap, Docker install and monitoring
+slices render `/etc/apt/apt.conf.d/99-lock-timeout`, so `apt` waits up to
+`apt_lock_timeout` seconds for a lock held by a concurrent
+`unattended-upgrades` / `apt-daily` run instead of failing, and ensure the APT
+package cache is usable: a corrupted cached index that `apt` still reports as a
+hit is cleared and re-downloaded.
 
 ## Image version baseline
 
