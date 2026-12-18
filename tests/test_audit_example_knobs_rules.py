@@ -8,34 +8,29 @@ from __future__ import annotations
 import pathlib
 
 EXAMPLE = """---
-domain_name: "netbird.example.com"
-acme_email: "admin@example.com"
-allow_root_login: false
-create_admin_user: false
-admin_username: "admin"
-ssh_keys: {}
 is_test_host: false
+users: {}
+allow_root_login: false
 mirrors:
   apt: ""
   docker_registry: []
 timezone: "UTC"
 tenant_strict: false
-stack_dir: "/opt/netbird"
+sshd:
+  permit_root_login: "no"
+  password_authentication: false
+  kbd_interactive_authentication: false
 widget_mode: "on"
 """
 
 KEYS = [
-    "domain_name",
-    "acme_email",
-    "allow_root_login",
-    "create_admin_user",
-    "admin_username",
-    "ssh_keys",
     "is_test_host",
+    "users",
+    "allow_root_login",
     "mirrors",
     "timezone",
     "tenant_strict",
-    "stack_dir",
+    "sshd",
     "widget_mode",
 ]
 
