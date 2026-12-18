@@ -221,15 +221,17 @@ rebuild-reset: vault-init
 		if [ "$(REBUILD_PRUNE_SECRETS)" != "1" ]; then \
 			echo "           leaving host-returned vault secrets untouched"; \
 		else \
-			host="$(HOST)"; \
-			if [ -z "$$host" ]; then \
-				hosts="$$($(INVENTORY_HOSTS))"; \
-				set -- $$hosts; \
-				if [ "$$#" -eq 1 ]; then host="$$1"; else \
-					echo "ERROR: REBUILD=1 requires HOST=<name> to prune host-returned vault secrets (the inventory has $$# hosts)." >&2; \
-					exit 1; \
+			hosts="$(DEPLOY_LIST)"; \
+			set -- $$hosts; \
+			if [ "$$#" -ne 1 ]; then \
+				if [ "$$#" -eq 0 ]; then \
+					echo "ERROR: REBUILD=1 could not resolve a deployable host from $(INV) (every host is is_test_host: true or the inventory is empty); pass HOST=<name>." >&2; \
+				else \
+					echo "ERROR: REBUILD=1 requires a single HOST=<name> to prune host-returned vault secrets (the selection has $$# hosts)." >&2; \
 				fi; \
+				exit 1; \
 			fi; \
+			host="$$1"; \
 			if ! $(INVENTORY_HOSTS) | grep -qx "$$host"; then \
 				echo "ERROR: REBUILD=1 HOST=$$host is not in $(INV)." >&2; exit 1; \
 			fi; \
@@ -392,15 +394,18 @@ deploy: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Boots
 
 .PHONY: plan
 plan: vault-init agent-fallback ## Tenant config-as-code: read-only diff (safe)
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/tenant.yml
+	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every host is is_test_host: true; pass HOST=<name> to target a test host deliberately." >&2; exit 1; }
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/tenant.yml $(DEPLOY_ARG)
 
 .PHONY: apply
 apply: vault-init agent-fallback ## Tenant config-as-code: apply desired state (strict via tenant_strict in .config/netbird/tenant.yml)
-	$(RETRY_RUN) $(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/tenant.yml -e tenant_commit=true
+	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every host is is_test_host: true; pass HOST=<name> to target a test host deliberately." >&2; exit 1; }
+	$(RETRY_RUN) $(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/tenant.yml -e tenant_commit=true $(DEPLOY_ARG)
 
 .PHONY: monitoring
 monitoring: vault-init agent-fallback ## Optional host monitoring + host security (CrowdSec + node_exporter); opt-in per component under monitoring
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/monitoring.yml
+	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every host is is_test_host: true; pass HOST=<name> to target a test host deliberately." >&2; exit 1; }
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/monitoring.yml $(DEPLOY_ARG)
 
 .PHONY: print
 print: vault-init ## Print a host's resolved variables, including decrypted vault values; HOST=<host>
