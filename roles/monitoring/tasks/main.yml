@@ -308,7 +308,9 @@
          | union(node_exporter_collectors | default([])
                  | map('regex_replace', '^(.*)$', '--collector.\1') | list)
          | sort }}
-  when: node_exporter_enabled | bool
+  when:
+    - node_exporter_enabled | bool
+    - (overlay_ip | default('', true) | length) > 0
 
 - name: "Monitoring | Configure the node_exporter listen address"
   ansible.builtin.copy:
@@ -318,7 +320,9 @@
     owner: root
     group: root
     mode: "0644"
-  when: node_exporter_enabled | bool
+  when:
+    - node_exporter_enabled | bool
+    - (overlay_ip | default('', true) | length) > 0
   notify: "Monitoring | Restart node_exporter"
 
 - name: "Monitoring | Ensure the node_exporter drop-in directory exists"
@@ -328,7 +332,9 @@
     owner: root
     group: root
     mode: "0755"
-  when: node_exporter_enabled | bool
+  when:
+    - node_exporter_enabled | bool
+    - (overlay_ip | default('', true) | length) > 0
 
 - name: "Monitoring | Render the node_exporter overlay-wait drop-in"
   ansible.builtin.template:
@@ -337,8 +343,14 @@
     owner: root
     group: root
     mode: "0644"
-  when: node_exporter_enabled | bool
+  when:
+    - node_exporter_enabled | bool
+    - (overlay_ip | default('', true) | length) > 0
   notify: "Monitoring | Restart node_exporter"
+
+- name: "Monitoring | Flush pending service restarts before configuring CrowdSec"
+  ansible.builtin.meta: flush_handlers
+  when: not ansible_check_mode
 
 - name: "Monitoring | Point the CrowdSec metrics listener at the overlay"
   ansible.builtin.copy:
@@ -349,7 +361,7 @@
         listen_port: 6060
       api:
         server:
-          listen_uri: "0.0.0.0:8080"
+          listen_uri: "{{ overlay_ip }}:8080"
     owner: root
     group: root
     mode: "0640"
@@ -357,6 +369,34 @@
     - crowdsec_enabled | bool
     - (overlay_ip | default('')) | length > 0
   notify: "Monitoring | Restart crowdsec"
+
+- name: "Monitoring | Point the local CrowdSec client at the overlay LAPI"
+  ansible.builtin.lineinfile:
+    path: /etc/crowdsec/local_api_credentials.yaml
+    regexp: '^url:'
+    line: 'url: http://{{ overlay_ip }}:8080'
+  when:
+    - crowdsec_enabled | bool
+    - (overlay_ip | default('')) | length > 0
+
+- name: "Monitoring | Stat the firewall bouncer configuration"
+  ansible.builtin.stat:
+    path: /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
+  register: monitoring_bouncer_config
+  when:
+    - crowdsec_enabled | bool
+    - (overlay_ip | default('')) | length > 0
+
+- name: "Monitoring | Point the firewall bouncer at the overlay LAPI"
+  ansible.builtin.lineinfile:
+    path: /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
+    regexp: '^api_url:'
+    line: 'api_url: http://{{ overlay_ip }}:8080/'
+  when:
+    - crowdsec_enabled | bool
+    - (overlay_ip | default('')) | length > 0
+    - monitoring_bouncer_config.stat.exists | default(false)
+  notify: "Monitoring | Restart crowdsec firewall bouncer"
 
 - name: "Monitoring | Ensure the crowdsec drop-in directory exists"
   ansible.builtin.file:
@@ -380,6 +420,10 @@
     - crowdsec_enabled | bool
     - (overlay_ip | default('')) | length > 0
   notify: "Monitoring | Restart crowdsec"
+
+- name: "Monitoring | Flush pending service restarts before the CrowdSec importer"
+  ansible.builtin.meta: flush_handlers
+  when: not ansible_check_mode
 
 - name: "Monitoring | Converge the CrowdSec web UI machine"
   ansible.builtin.include_tasks: crowdsec_web_ui_machine.yml
