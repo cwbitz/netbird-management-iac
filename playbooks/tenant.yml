@@ -17,6 +17,30 @@
     - name: "Tenant | Load the tenant desired state"
       ansible.builtin.include_tasks: tasks/tenant_vars.yml
 
+    - name: "Tenant | Run the value gate"
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/../scripts/validate_tenant_config.py"
+          - "-"
+        stdin: >-
+          {{ {
+               'netbird_settings': netbird_settings | default({}),
+               'netbird_groups': netbird_groups | default([]),
+               'netbird_policies': netbird_policies | default([]),
+               'netbird_posture_checks': netbird_posture_checks | default([]),
+               'netbird_networks': netbird_networks | default([]),
+               'netbird_dns_nameserver_groups': netbird_dns_nameserver_groups | default([]),
+               'netbird_dns_zones': netbird_dns_zones | default([]),
+               'netbird_dns_disabled_management_groups': netbird_dns_disabled_management_groups | default([]),
+               'netbird_setup_keys': netbird_setup_keys | default([]),
+               'netbird_services': netbird_services | default([]),
+               'netbird_service_domains': netbird_service_domains | default([]),
+               'netbird_users': netbird_users | default([]),
+               'netbird_service_users': netbird_service_users | default([])
+             } | to_json }}
+      changed_when: false
+
     - name: "Tenant | Assert an access token is configured"
       ansible.builtin.assert:
         that:
@@ -59,51 +83,22 @@
           vault_service_admin_access_token in
           inventory/host_vars/{{ inventory_hostname }}/vault.yml and re-run.
 
-    - name: "Tenant | Clean the generated config directory"
+    - name: "Tenant | Ensure the generated config directory exists"
       ansible.builtin.file:
         path: "{{ tenant_build_dir }}"
-        state: absent
+        state: directory
+        mode: "0700"
 
-    - name: "Tenant | Create the generated config directory tree"
+    - name: "Tenant | Ensure the generated config subdirectories exist"
       ansible.builtin.file:
         path: "{{ tenant_build_dir }}/{{ item }}"
         state: directory
         mode: "0700"
       loop:
-        - "."
-        - "access_control"
-        - "dns"
+        - access_control
+        - dns
 
-    - name: "Tenant | Write the effective desired state for the value gate"
-      ansible.builtin.copy:
-        dest: "{{ tenant_build_dir }}/_validate.json"
-        content: >-
-          {{ {
-               'netbird_settings': netbird_settings | default({}),
-               'netbird_groups': netbird_groups | default([]),
-               'netbird_policies': netbird_policies | default([]),
-               'netbird_posture_checks': netbird_posture_checks | default([]),
-               'netbird_networks': netbird_networks | default([]),
-               'netbird_dns_nameserver_groups': netbird_dns_nameserver_groups | default([]),
-               'netbird_dns_zones': netbird_dns_zones | default([]),
-               'netbird_dns_disabled_management_groups': netbird_dns_disabled_management_groups | default([]),
-               'netbird_setup_keys': netbird_setup_keys | default([]),
-               'netbird_services': netbird_services | default([]),
-               'netbird_service_domains': netbird_service_domains | default([]),
-               'netbird_users': netbird_users | default([]),
-               'netbird_service_users': netbird_service_users | default([])
-             } | to_json }}
-        mode: "0600"
-
-    - name: "Tenant | Run the value gate"
-      ansible.builtin.command:
-        argv:
-          - "{{ ansible_playbook_python }}"
-          - "{{ playbook_dir }}/../scripts/validate_tenant_config.py"
-          - "{{ tenant_build_dir }}/_validate.json"
-      changed_when: false
-
-    - name: "Tenant | Remove the value-gate input"
+    - name: "Tenant | Remove a stale value-gate input"
       ansible.builtin.file:
         path: "{{ tenant_build_dir }}/_validate.json"
         state: absent

@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import json
+import pathlib
+import subprocess
+import sys
 
 import pytest
 
@@ -212,3 +215,15 @@ def test_usage_without_arguments(run_python):
     result = run_python("validate_tenant_config.py")
     assert result.returncode == 2
     assert "Usage:" in result.stderr
+
+
+def test_stdin_input_is_accepted():
+    script = pathlib.Path(__file__).resolve().parents[1] / "scripts/validate_tenant_config.py"
+    result = subprocess.run(
+        [sys.executable, str(script), "-"],
+        input=json.dumps({"netbird_groups": [{"name": "home-router"}]}),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "netbird_groups=1" in result.stdout
