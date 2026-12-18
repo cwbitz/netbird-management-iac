@@ -21,9 +21,9 @@ contracts, conventions and gotchas.
 - Create the non-root service account (as root, once): `make deploy`,
   then point the connection at it in `vault.yml`. Deploys refuse root unless
   `allow_root_login=true`.
-- Host security is opt-in per host and safe to add later: enable the base
-  firewall (the mesh contract stays open) and key-only SSH hardening only after
-  `make deploy` has authorized the `iac` key — see §5b.
+- Host security: the base firewall is opt-in per host (the mesh contract stays
+  open, see §5b); SSH is managed by `roles/sshd` on every `site.yml` run with
+  key-only defaults after `make deploy` has authorized the `iac` key.
 - The vault password file is auto-created by the make targets
   (`~/.config/projects/netbird-management-iac/ansible_vault_password`); keep it safe.
 
@@ -41,20 +41,21 @@ monitoring plus the overlay agent). The server deploy waits for the process to
 log its HTTP listener (`server.server_ready_retries`, default 120 attempts) before it
 checks the public TLS endpoint (`server.tls_wait_retries`, default 24) — a fresh volume
 downloads the geolocation databases first, which can take several minutes on a
-slow link. It probes `iac → admin → root`, creates the `iac` automation account when needed, ensures Docker Engine + Compose
+slow link. It probes `iac → root`, creates the `iac` automation account when needed, ensures Docker Engine + Compose
 v2, generates missing secrets into the encrypted `vault.yml`, renders
 `config.yaml` / `dashboard.env` / `docker-compose.yml` to `{{ stack_dir }}`
 (`/opt/netbird`), starts the stack, waits for TLS, then optionally creates the
 first owner. The host init (`playbooks/bootstrap.yml`) runs first inside every
 `make deploy`. Exact bootstrap rules (key vs. generated password,
-`create_admin_user`): `AGENTS.md`.
+`users.admin.create`): `AGENTS.md`.
 
 `make lint` (syntax check + `ansible-lint`) is an internal CI check; it is hidden
 from `make help`, but developers can still run it locally.
 
 Focused tags: `netbird`, `netbird_preflight`, `netbird_config`,
-`netbird_deploy`, `netbird_owner` (`make deploy TAGS=<tag>`), plus the opt-in host
-security roles `firewall` and `sshd`.
+`netbird_deploy`, `netbird_owner` (`make deploy TAGS=<tag>`), plus the host
+security roles `firewall` and `sshd` (`site.yml` applies `sshd` on every run;
+`firewall` is opt-in and both can be targeted with their tag).
 
 Verify:
 
@@ -89,7 +90,8 @@ GeoLite2 DBs from `pkgs.netbird.io`. If the readiness wait times out, re-run
   - Only `deploy` prunes; `dry-run` never touches the vault.
   - The prune assumes a fresh server; if the server's data volume survived the
     reinstall, restore the token from the backup under `backup/vaults/<host>/`.
-  - A multi-host inventory requires `HOST=<name>` for the prune.
+  - More than one deployable host requires `HOST=<name>` for the prune
+    (`is_test_host: true` hosts are skipped unless named).
   - Keep everything else: deleting the whole vault would lose
     `vault_datastore_encryption_key` (a reinstall needs the same value), the SSH
     account passwords, `vault_owner_password` and the CrowdSec
@@ -104,8 +106,8 @@ GeoLite2 DBs from `pkgs.netbird.io`. If the readiness wait times out, re-run
 - Edit `inventory/host_vars/<host>/main.yml` (non-secret) or the vault (secret),
   then `make deploy`. Config templates notify the restart handler, so the stack
   restarts when config changes.
-- Image versions live in `roles/management/defaults/main.yml`
-  (Renovate-tracked); the dashboard follows `latest`.
+- Image versions live in `roles/management/vars/main.yml`
+  (Renovate-tracked); the dashboard is pinned and tracked there too.
 - Never edit rendered files under `{{ stack_dir }}` on the host — rendering is
   the source of truth.
 
@@ -121,8 +123,8 @@ Desired state uses the `community.ansible_netbird` collection's native variables
 `vault.yml`); the committed template is
 `inventory/host_vars/example/.config/netbird/tenant.yml.example`, and
 `make print HOST=<host>` prints the file along with the resolved host vars. The
-play renders a generated, gitignored directory (`.cache/tenant_config/<host>/`) and applies it.
-Before rendering, the play validates the effective state locally
+play renders a generated, gitignored directory (`.cache/tenant_config/<host>/`) idempotently and applies it.
+Before any API call or rendering, the play validates the effective state locally
 (`scripts/validate_tenant_config.py`) and fails with a per-field report on an
 unusable value. Requires a valid `vault_service_admin_access_token`. `make deploy`
 already applies the tenant state after the server deploy; use `apply` to change
@@ -172,9 +174,11 @@ Opt-in per host by enabling a component under `monitoring:` in
 overlay through the `agent` role so a central Prometheus/Alloy can reach it with
 no public port. The agent uses the route-less `rhost_setup_key` (group
 `rhost`) by default (`netbird_peer_setup_key`, resolved from the host's own
-vault); node_exporter
-binds the overlay address only (no local or public listener), and a boot drop-in
-waits for the overlay so the bind survives a reboot.
+vault); node_exporter binds the overlay address only (no local or public
+listener), CrowdSec metrics bind the overlay address (`:6060`) and its LAPI
+listens on the overlay address (`:8080`) so local clients and the central
+CrowdSec web UI reach it over the mesh (never on a public interface); Alloy's own HTTP/metrics endpoint binds the overlay address
+(`:12345`), and boot drop-ins wait for the overlay so the binds survive a reboot.
 
 ```yaml
 # inventory/host_vars/<host>/main.yml
@@ -243,12 +247,12 @@ warning above — or use the local receiver above.
 The toggles converge **off** as well as on: setting `node_exporter.enabled: false`,
 `crowdsec.enabled: false` or `alloy.enabled: false` stops and disables the
 matching units (node_exporter; crowdsec + crowdsec-firewall-bouncer) and removes
-the monitoring containers (the compose project in `/opt/monitoring`). Setting
-`verify_receiver.mode` back to `disabled` removes the local receiver on the next run.
-Packages, the compose file and the rendered configuration are kept, so
-re-enabling needs no reinstall. With every component disabled the playbook
-includes only the cleanup tasks, and a unit that does not exist on the host is
-left alone instead of failing.
+the monitoring containers (the compose project in `/opt/monitoring` and the
+CrowdSec blocklist importer). Setting `verify_receiver.mode` back to `disabled`
+removes the local receiver on the next run. Packages, the compose file and the
+rendered configuration are kept, so re-enabling needs no reinstall. With every
+component disabled the playbook includes only the cleanup tasks, and a unit that
+does not exist on the host is left alone instead of failing.
 
 node_exporter has no listen-address knob: it binds the host's **overlay address
 only** — there is no local or public listener, and the central Prometheus scrapes
@@ -258,15 +262,14 @@ makes that bind survive a reboot: the overlay address is created by the agent
 container *after* systemd has started the unit, so the drop-in waits for the
 address and retries instead of failing with `cannot assign requested address`.
 
-## 5b. Host firewall & SSH hardening (optional)
+## 5b. Host firewall & SSH hardening
 
-Both are off by default and enabled per host in
-`inventory/host_vars/<host>/main.yml`; both run inside `site.yml` (so `make
-deploy` keeps them converged) and have their own tag:
+The firewall is opt-in per host; SSH is managed by `roles/sshd` on every
+`playbooks/site.yml` run. Both can be targeted with their own tag:
 
 ```bash
 make deploy TAGS=firewall   # default-deny inbound (roles/firewall)
-make deploy TAGS=sshd       # key-only SSH (roles/sshd)
+make deploy TAGS=sshd       # SSH policy (roles/sshd)
 ```
 
 ```yaml
@@ -274,7 +277,9 @@ make deploy TAGS=sshd       # key-only SSH (roles/sshd)
 firewall:
   enabled: true
 sshd:
-  hardening_enabled: true        # only after `deploy` keyed `iac`
+  permit_root_login: "no"
+  password_authentication: false
+  kbd_interactive_authentication: false
 ```
 
 - **Firewall**: enforces the mesh contract (TCP 80/443, UDP 3478 —
@@ -284,19 +289,21 @@ sshd:
   re-verified from the control node after applying (skipped while the stack is
   not running). Details:
   [`components/firewall.md`](components/firewall.md).
-- **SSH hardening**: closes password login (plus the PAM keyboard-interactive and
-  empty-password paths) and applies `sshd.permit_root_login` (default `no`). It
-  proves a key-only login as the chosen identity (`iac`, or root when allowed)
-  first and rolls itself back on any failed verification. The human `admin`
-  account keeps its password for the **console** only — set
-  `ssh_keys.admin.pubkey` (in the host's main.yml) to keep SSH for it.
-  Details:
+- **SSH**: closes password and keyboard-interactive login by default
+  (`sshd.password_authentication` / `sshd.kbd_interactive_authentication`, both
+  `false`), applies `sshd.permit_root_login` (default `no`), proves a keyed login
+  as the chosen identity (`iac`, or root when allowed) and rolls itself back on
+  any failed verification. Set `password_authentication: true` to keep password
+  login. The human `admin` account uses its password for the **console** only —
+  give it a key via `users.admin.ssh.public_key` (`users.admin.create: true`) to
+  keep SSH for it. Details:
   [`components/sshd-hardening.md`](components/sshd-hardening.md).
 - Rollback (or console recovery):
   `ssh <host> 'systemctl disable --now firewall && nft delete table inet basefw'`
   for the firewall;
   `rm /etc/ssh/sshd_config.d/00-sshd-hardening.conf && systemctl reload ssh`
-  for SSH — then disable the matching knob so a later deploy does not re-apply it.
+  for SSH — then set `firewall.enabled: false` / `sshd.password_authentication:
+  true` so a later deploy keeps the recovered policy.
 
 ## 6. Mirrors for region-restricted hosts (optional)
 
@@ -325,7 +332,7 @@ distro sources, restore the backups, remove that file and clear `mirrors.apt`.
 ## 7. Upgrade and rollback
 
 - **Upgrade**: let Renovate bump the pinned tags (or edit
-  `roles/management/defaults/main.yml`), then `make deploy`.
+  `roles/management/vars/main.yml`), then `make deploy`.
 - **Version rollback**: set the previous tag and re-run `make deploy`.
 - **Full rollback**: reinstall from a snapshot you keep outside this project
   (the data volume **and** the same `vault.yml`).
@@ -336,7 +343,7 @@ distro sources, restore the backups, remove that file and clear `mirrors.apt`.
   `firewall.enabled: false` and re-run.
 - **SSH hardening rollback**: `rm /etc/ssh/sshd_config.d/00-sshd-hardening.conf
   && systemctl reload ssh` (provider console), then set
-  `sshd.hardening_enabled: false` and re-run.
+  `sshd.password_authentication: true` and re-run.
 
 ## 8. Troubleshooting
 
@@ -346,15 +353,17 @@ distro sources, restore the backups, remove that file and clear `mirrors.apt`.
 | STUN / relay clients fail | UDP 3478 open; Traefik owns `172.30.0.10`. |
 | `prometheus-node-exporter` failed after a reboot | The overlay address was never created: the drop-in waits ~90s then gives up (5 retries). Check `docker ps` / `ip -br addr show wt0` / `journalctl -u prometheus-node-exporter`. A manual `systemctl start prometheus-node-exporter` clears it once the overlay is up. |
 | Dashboard/API answer locally but not from the internet (firewall applied) | `nft list table inet basefw` — the declared TCP ports must be there (the NetBird agent adds one extra `iifname "wt0" counter … accept` rule of its own; that is expected). `make deploy TAGS=firewall` re-verifies them from the control node. Roll back with `systemctl disable --now firewall && nft delete table inet basefw`. |
-| `make deploy TAGS=sshd` failed and the host kept password login | Expected: the role reverted the drop-in and failed. Read the failing task (the key-only login probe is the usual one): the `iac` key must be authorized by `make deploy` and accepted by OpenSSH (`make agent-load` for a `/mnt/c` key). |
-| No usable SSH login after enabling hardening | Recover from the provider console: `rm /etc/ssh/sshd_config.d/00-sshd-hardening.conf && systemctl reload ssh`, then set `sshd.hardening_enabled: false` and re-run. |
+| `make deploy TAGS=sshd` failed and the host kept its previous SSH policy | Expected: the role reverted the drop-in and failed. Read the failing task (the key-only login probe is the usual one): the `iac` key must be authorized by `make deploy` and accepted by OpenSSH (`make agent-load` for a `/mnt/c` key). |
+| No usable SSH login after hardening | Recover from the provider console: `rm /etc/ssh/sshd_config.d/00-sshd-hardening.conf && systemctl reload ssh`, then set `sshd.password_authentication: true` and re-run. |
+| `make dry-run` fails before gathering facts with `Permission denied` | The host has no `iac` account yet; the first run must be `make deploy` (bootstrap creates the account/key). |
+| `make dry-run` fails with `python3-apt must be installed to use check mode` | The target lacks `python3-apt`; a normal bootstrap run installs it through the `apt` module, or install it directly and re-run. |
 | Readiness times out on first deploy | GeoLite2 download (§1); re-run or pre-seed the DBs. |
 | node-exporter panels show "No data" although the target is up | The push cadence is too slow for the dashboards' 60s `rate()` windows: keep `monitoring.alloy.scrape_interval` at 15s (30s works, 60s yields a single sample per window). Check with `count_over_time(node_load1{instance="<host>"}[5m])` (≈20 points at 15s) and re-run `make deploy TAGS=monitoring`. |
 | `verify_push` fails: Alloy acknowledged no sample | The receiver rejected or never answered the write. Check `docker logs alloy`, then POST `<prometheus_remote_write_url>/api/v1/write` and `<loki_push_url>/loki/api/v1/push` from the host: both must return 2xx. The knobs take base URLs; the role appends the path. On a test host with no central stack set `monitoring.alloy.verify_receiver.mode: ack` (leave both URL knobs empty) and the role runs the acknowledging receiver itself. |
 | Tenant run: token rejected | PAT expired — recreate it for the `admin` service user and update the vault (§2). |
 | Host reinstalled / reimaged | Two things: delete the stale host-returned keys from `vault.yml` (§2), then deploy with `make deploy REBUILD=1` so the new SSH host key is re-pinned and the cached facts / generated tenant render are dropped. |
 | A vault file is unreadable | It must be ansible-vault encrypted; the helpers re-encrypt a plaintext file on the next run. |
-| SSH refuses the private key (`UNPROTECTED PRIVATE KEY FILE`, `are too open`) | The shared `scripts/run-with-ssh-agent.sh` starts the pinned Keychain agent, loads the configured keys and retries once automatically. If it still fails, check the `host_*_ssh_privkey_file` paths in the host's `main.yml` and run `make agent-load`. |
+| SSH refuses the private key (`UNPROTECTED PRIVATE KEY FILE`, `are too open`) | The shared `scripts/run-with-ssh-agent.sh` starts the pinned Keychain agent, loads the configured keys and retries once automatically. If it still fails, check the `users.<id>.ssh.private_key` paths in the host's `main.yml` and run `make agent-load`. |
 
 Useful commands:
 
@@ -390,8 +399,12 @@ to skip.
 - [ ] Unset `vault_rhost_setup_key` and run `make monitoring`: fails before
       starting the container and names the variable.
 - [ ] `make monitoring` with a key: the peer joins `rhost` with no routes; the
-      exporter listens on the overlay only (`ss -lntp`, plus a probe from off-host);
-      both CrowdSec units are active and the bouncer is loaded.
+      exporter listens on the overlay only (`ss -lntp`, plus a probe from off-host),
+      Alloy's HTTP/metrics endpoint listens on the overlay address only, CrowdSec's
+      metrics listens on the overlay and its LAPI on the overlay address (`:8080`,
+      reachable by the central web UI over the mesh; local clients use the same
+      address); both CrowdSec
+      units are active and the bouncer is loaded.
 - [ ] `monitoring.alloy.enabled: true` with a reachable `loki_push_url`: SSH
       journal events arrive; an unreachable Loki is a warning, not a failure.
 - [ ] `monitoring.alloy.verify_receiver.mode: ack` (with both URL knobs empty):
@@ -403,17 +416,21 @@ to skip.
       receiver) fails the run and names the knob.
 - [ ] `firewall.enabled: true`: only 80/TCP, 443/TCP and 3478/UDP (plus SSH and
       WireGuard) are open; the rule set is identical on a re-run.
-- [ ] `sshd.hardening_enabled: true` without a keyed login: refuses before writing;
-      break the verification on purpose and the config rolls back.
-- [ ] Each `sshd.permit_root_login` value matches `sshd -T`.
+- [ ] `sshd` with `password_authentication: false` and no keyed login: refuses
+      before writing; break the verification on purpose and the config rolls back.
+- [ ] Each `sshd.permit_root_login` value (`no`, `prohibit-password` — the latter
+      may report as `without-password`) matches `sshd -T`.
+- [ ] Unknown operator knobs (including removed keys such as
+      `sshd.hardening_enabled`) are rejected with the offending key named.
 - [ ] Run each role with an empty and then a pre-filled vault: missing secrets are
       generated once, non-empty values are never rotated, the file stays encrypted
       and `-vvv` shows no value.
 
 ### End-to-end
 
-- [ ] `make dry-run` on a fresh host exits 0; a placeholder `ansible_host` is
-      refused with `make prep` named.
+- [ ] `make dry-run` on a bootstrapped host exits 0; a fresh host needs
+      `make deploy` first (bootstrap creates the `iac` account/key); a placeholder
+      `ansible_host` is refused with `make prep` named.
 - [ ] `make deploy`: `iac` created with passwordless sudo and the configured
       keys; a second run changes nothing.
 - [ ] `make deploy`: server, dashboard and proxy up; 80/443 and 3478 reachable, the
@@ -421,9 +438,10 @@ to skip.
       WebSocket answered.
 - [ ] A second `make deploy`: `changed=0` outside the documented non-idempotent
       steps.
-- [ ] `make plan` writes nothing; `make apply` converges and a second apply is
-      empty; an expired token stops with the Dashboard recovery steps; an invalid
-      value fails locally before any API call.
+- [ ] `make plan` changes nothing on the server (its local `.cache/tenant_config`
+      render is idempotent); `make apply` converges and a second apply is
+      `changed=0`; an expired token stops with the Dashboard recovery steps; an
+      invalid value fails locally before any API call.
 - [ ] `make view` / `make edit`: per-host decrypt, edits stay encrypted
       and sorted, and a save is refused when the vault changed during the edit.
 - [ ] `make prep HOST=<name> IP=<addr>`: comment-free scaffold, encrypted
@@ -448,13 +466,15 @@ to skip.
 - [ ] A `-vvv` run of the secret-bearing playbooks shows no vault value.
 - [ ] `docker inspect`: read-only Docker socket, no unnecessary published ports or
       capabilities.
-- [ ] No exporter listens on a public or loopback address.
+- [ ] No production exporter (node_exporter, CrowdSec metrics/LAPI, Alloy metrics)
+      listens on a public or loopback address; the test-only `verify-receiver`
+      stays loopback-only (`127.0.0.1:<port>`) by design.
 
 ### Convergence and contracts
 
 - [ ] Disable each monitoring component in turn: the units stop and are
-      disabled, the Alloy stack is removed, packages are kept; re-enabling restores
-      it without reinstalling.
+      disabled, the Alloy stack and the CrowdSec blocklist importer are removed,
+      packages are kept; re-enabling restores it without reinstalling.
 - [ ] A component whose package was never installed is skipped, not failed.
 - [ ] `GET /api/peers` returns stable `ip`, `dns_label` and `groups`; the three
       setup keys map to the documented groups; embedded DNS resolves a peer name
@@ -464,7 +484,7 @@ to skip.
 
 ### CrowdSec engine and blocklist importer
 
-The engine is pinned to `crowdsec_version` (currently 1.8.1) from the packagecloud
+The engine is pinned to `crowdsec_version` (currently 1.8.3) from the packagecloud
 bookworm repository; Debian's own trixie package is older. The pre-upgrade backup
 is written to `/var/backups/crowdsec-pre-<version>.tgz`.
 

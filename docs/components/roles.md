@@ -2,19 +2,27 @@
 
 ## Playbooks
 
-- `playbooks/site.yml` — server preflight + the `management` role.
+- `playbooks/site.yml` — server preflight + the `firewall`, `users`,
+  `management` and `sshd` roles.
 - `playbooks/tenant.yml` — tenant config-as-code on `localhost` against the server
   API (see [tenant-config.md](tenant-config.md)).
 - `playbooks/bootstrap.yml` — optional, opt-in host tuning (APT/Docker mirrors,
-  Docker install, SSH service account); never runs as part of `site.yml`.
+  Docker install, SSH service account); run by `make deploy` before `site.yml`,
+  never part of `site.yml` itself.
 - `playbooks/monitoring.yml` — optional host monitoring + host security.
 - `playbooks/host_keys.yml` / `ssh_agent_load.yml` — control-node SSH helpers.
 
 ## Roles
 
+- `roles/users/` — the identity contract (`users.root` / `users.iac` /
+  `users.admin`): accounts, authorized keys, PAM passwords and the single
+  `/etc/sudoers.d/iac` drop-in.
+- `roles/sshd/` — SSH policy drop-in, applied on every `site.yml` run (see
+  [sshd-hardening.md](sshd-hardening.md)).
+- `roles/firewall/` — optional base firewall (`firewall.enabled`).
 - `roles/management/` — the deploy: preflight, secret provisioning, config
   rendering, `docker_compose_v2`, TLS readiness, first-owner bootstrap (see
-  [server.md](server.md)). `defaults/main.yml` holds every image tag behind a
+  [server.md](server.md)). `vars/main.yml` holds every image tag behind a
   `_version` var.
 - `roles/agent/` — runs the NetBird agent container (`agent_dir` =
   `/opt/netbird-agent`) so the host joins the overlay; used by `roles/monitoring`
@@ -25,10 +33,10 @@
   `gather_facts: false` and the role gathers facts itself. With every
   `monitoring` component disabled the play runs only the role's `cleanup.yml`
   (`tasks_from`), which stops and disables the monitoring units, removes the
-  Alloy containers (the compose project in `/opt/monitoring`) and keeps the
-  packages and rendered files; with any component enabled
-  the full role runs and also converges every component toggle set to `false`
-  off (see [RUNBOOK §5](../RUNBOOK.md)).
+  Alloy containers (the compose project in `/opt/monitoring`) and the CrowdSec
+  blocklist importer container, and keeps the packages and rendered files; with
+  any component enabled the full role runs and also converges every component
+  toggle set to `false` off (see [RUNBOOK §5](../RUNBOOK.md)).
 - `roles/helpers/` — a real role (no `tasks/main.yml`), always invoked via
   `include_role` + `tasks_from`: `control_node_prereqs.yml`, `install_docker.yml`,
   `apt_lock_timeout.yml`, `read_vault.yml` / `write_vault.yml`, and

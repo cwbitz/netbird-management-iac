@@ -29,8 +29,10 @@ pinned by `server_version` (Renovate-tracked).
   internal).
 - `server.store.encryptionKey` — data-at-rest key. It **must keep base64 padding**
   (Go `base64.StdEncoding`); see [data-and-volumes.md](data-and-volumes.md).
-- `server.reverseProxy.trustedHTTPProxies` — the built-in Traefik address, plus
-  optional `trustedPeers` for external reverse proxies.
+- `server.reverseProxy.trustedHTTPProxies` and
+  `server.reverseProxy.trustedPeers` — the built-in Traefik address, plus
+  optional `trusted_peers` addresses for external reverse proxies (listed in
+  both).
 - `server.disableGeoliteUpdate` — see GeoLite2 below.
 
 Keys come from the encrypted per-host vault (`vault_relay_auth_secret`,
