@@ -1,33 +1,34 @@
 # SSH hardening
 
-`roles/sshd/` — key-only SSH administration for the server host, applied as a
-drop-in under `/etc/ssh/sshd_config.d/` (`00-sshd-hardening.conf`). Reached via
-`make deploy TAGS=sshd` or `playbooks/site.yml`. Debian-family only.
+`roles/sshd/` — SSH policy for the server host, applied as a drop-in under
+`/etc/ssh/sshd_config.d/` (`00-sshd-hardening.conf`). Reached via
+`make deploy TAGS=sshd` or on every `playbooks/site.yml` run. Debian-family
+only.
 
 ## Why
 
-The host is a public VPS: the firewall (when enabled) keeps SSH reachable from the
-internet, and stock Debian images let **root log in with a password**.
-`playbooks/bootstrap.yml` never touches `sshd_config`, and its probe falls back to
-the root password — so password login stays open until this role is opted into.
+The host is a public VPS: the firewall (when enabled) keeps SSH reachable from
+the internet, CrowdSec handles brute-force bans, and stock Debian images let
+**root log in with a password**. `playbooks/bootstrap.yml` never touches
+`sshd_config`, so the host stack owns the SSH policy after bootstrap.
 
-It is **opt-in per host** (`sshd.hardening_enabled`, off by default): closing
-password login removes the very path the bootstrap probe relies on, so it is only
-safe once a keyed login survives it — the `iac` automation account's key
-(installed by `make deploy` from `ssh_keys.iac.pubkey`),
-or root's key on a root-administered host (`ssh_keys.root.pubkey` with
-`sshd.permit_root_login: prohibit-password`).
+The role runs on every deploy. It closes password login by default
+(`sshd.password_authentication: false`,
+`sshd.kbd_interactive_authentication: false`) and pins the root-login policy
+(`sshd.permit_root_login`). That is safe because it refuses to run unless a
+keyed login survives it: the `iac` automation account's key
+(`users.iac.ssh.public_key` / `private_key`), or root's key
+(`users.root.ssh.public_key` with `sshd.permit_root_login: prohibit-password`).
 
 ## How
 
-The drop-in closes password login on **every** path, and pins the root-login
-policy:
+The rendered policy pins every directive:
 
 | Directive | Value | Why |
 |---|---|---|
-| `PubkeyAuthentication` | `yes` | the only remaining login method |
-| `PasswordAuthentication` | `no` | the ssh password auth method |
-| `KbdInteractiveAuthentication` | `no` | PAM keyboard-interactive otherwise still accepts a password |
+| `PubkeyAuthentication` | `yes` | the primary login method |
+| `PasswordAuthentication` | `no` \| `yes` | `sshd.password_authentication` (default `no`) |
+| `KbdInteractiveAuthentication` | `no` \| `yes` | `sshd.kbd_interactive_authentication` (default `no`); PAM keyboard-interactive otherwise still accepts a password |
 | `PermitEmptyPasswords` | `no` | unchanged default, pinned explicitly |
 | `PermitRootLogin` | `no` \| `prohibit-password` | `sshd.permit_root_login`: `no` disables root SSH, `prohibit-password` keeps it by key only |
 
@@ -37,54 +38,55 @@ A drop-in is used so the provider's cloud-init config and the operator's
 drop-in directory — `00-` therefore wins over a provider drop-in such as
 `50-cloud-init.conf`. That ordering is not assumed: the role asserts the
 **effective** configuration with `sshd -T` and rolls back if it did not take.
+`sshd -T` reports `prohibit-password` as its OpenSSH alias `without-password`,
+so both spellings are accepted for that policy.
 
 ## Safety
 
-Hardening is the one change here that can take the host away from its operator, so
-the role verifies instead of trusting:
+Hardening is the one change here that can take the host away from its operator,
+so the role verifies instead of trusting:
 
-1. **Preconditions** — a keyed login must survive: the `iac` identity's
-   public key, or root's when `sshd.permit_root_login` allows it (else nothing
-   runs).
-2. **Before loading** — the rendered drop-in is validated with `sshd -t`; a bad
+1. **Preconditions** — when password login is closed, a keyed login must
+   survive: the `iac` identity's public key, or root's when
+   `sshd.permit_root_login` allows it (else nothing runs). With
+   `sshd.password_authentication: true` the key probe is skipped.
+2. **Policy ownership** — an existing project-managed drop-in that declares a
+   different policy fails loudly instead of being overwritten.
+3. **Before loading** — the rendered drop-in is validated with `sshd -t`; a bad
    file fails while the running sshd still serves the previous configuration.
-3. **After loading** — the effective configuration is asserted with `sshd -T`
-   (`passwordauthentication no`, `kbdinteractiveauthentication no`,
-   `pubkeyauthentication yes`, `permitrootlogin <sshd.permit_root_login>`), which
-   catches a pre-existing drop-in that wins the first-obtained-value rule.
-4. **Then the login is re-proven** — a fresh, key-only (`BatchMode`,
+4. **After loading** — the effective configuration is asserted with `sshd -T`
+   (`pubkeyauthentication yes`, the configured password, keyboard-interactive
+   and root-login values), which catches a pre-existing drop-in that wins the
+   first-obtained-value rule.
+5. **Then the login is re-proven** — a fresh, key-only (`BatchMode`,
    `PreferredAuthentications=publickey`) connection as the chosen identity
-   (`iac`, or root) from the control node must succeed.
+   (`iac`, or root) from the control node must succeed when password login is
+   closed. The probe runs as the control-node operator (`ansible_become: false`
+   on the delegated task), not as root.
 
-Any failure at 2–4 triggers the `rescue`: the drop-in is restored to its previous
-state (or removed when there was none), sshd is reloaded, and the run fails
-loudly. A locked-out host is therefore a failed run, not a silent state.
+Any failure at 2–5 triggers the `rescue`: the drop-in is restored to its
+previous state (or removed when there was none), sshd is reloaded, and the run
+fails loudly. A locked-out host is therefore a failed run, not a silent state.
 
 ## Configuration
 
 Operator knobs live in `inventory/host_vars/<host>/main.yml` (see
 `host_vars/example/main.yml`):
 
-- `sshd.hardening_enabled` — per-host opt-in (default `false`; nothing is
-  written until it is set).
+- `sshd.password_authentication` — allow SSH password authentication (default
+  `false`).
+- `sshd.kbd_interactive_authentication` — allow PAM keyboard-interactive
+  authentication (default `false`).
 - `sshd.permit_root_login` — root-login policy, default `no`: `no` disables root
-  SSH, `prohibit-password` keeps it reachable by public key only. Independent of
-  the toggle above, so a host administered only through root can harden without
-  losing SSH.
+  SSH, `prohibit-password` keeps it reachable by public key only.
 
-Password login itself is not configurable: it is closed on every path. `iac`
-(public key) is the default SSH identity; with `sshd.permit_root_login:
-prohibit-password` root's key is a valid identity too, while `no` leaves root the
-provider console and `sudo` only.
+Unknown keys under `sshd` are rejected by `make lint` / `validate_knobs`.
 
-## The human `admin` account
-
-`create_admin_user: true` creates the optional human `admin` account, which
-**always gets a password** (for console login and password `sudo`). Once password
-authentication is closed that password only works on the console — for SSH, set
-`ssh_keys.admin.pubkey` (and its private-key path) so the bootstrap
-authorizes the account's key. Keep the key in a client profile; the account is not
-a second automation identity.
+`iac` (public key) is the default SSH identity; with
+`sshd.permit_root_login: prohibit-password` root's key is a valid identity too,
+while `no` leaves root the provider console and `sudo` only. The optional human
+`admin` account (`users.admin.create` / `users.admin.name`) is created by the
+users role; its SSH key follows `users.admin.ssh.public_key`.
 
 ## Recovery and rollback
 
@@ -97,9 +99,10 @@ rm /etc/ssh/sshd_config.d/00-sshd-hardening.conf
 systemctl reload ssh
 ```
 
-Then set `sshd.hardening_enabled: false` in the host's `main.yml` so a later
-deploy does not re-apply it, fix the key (`make agent-load` when OpenSSH refuses a
-WSL `/mnt/c` key), and re-enable.
+Then set `sshd.password_authentication: true` in the host's `main.yml` so a
+later deploy keeps password login, fix the key (`make agent-load` when OpenSSH
+refuses a WSL `/mnt/c` key), and remove the setting again once a keyed login is
+verified.
 
 ## Gotchas
 
@@ -107,11 +110,11 @@ WSL `/mnt/c` key), and re-enable.
   are often world-readable, and OpenSSH rejects them. The role proves the login
   with the normal `ssh` client, so it fails (and reverts) rather than trusting the
   configured path.
-- The `[iac, admin, root]` probe in `playbooks/bootstrap.yml`
-  loses its password fallback once hardening is on: at least one of the `iac` or root
-  keys must be in place first (root only when `sshd.permit_root_login` allows it).
+- The `[iac, root]` probe in `playbooks/bootstrap.yml` loses its password
+  fallback once hardening is on: at least one of the `iac` or root keys must be in
+  place first (root only when `sshd.permit_root_login` allows it).
 - A client with no key configured sees `Permission denied (publickey)` — not a
-  password prompt — once password authentication is off.
+  password prompt — while password authentication is off.
 - sshd is reloaded (`SIGHUP`), never restarted mid-run: the session the deploy is
   using survives.
 

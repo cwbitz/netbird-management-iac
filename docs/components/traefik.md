@@ -11,8 +11,10 @@ and the server:
   and `netbird-backend` (relay / WebSocket / API / OAuth2). gRPC timeouts are
   disabled for long-lived streams.
 - It owns `172.30.0.10` in the `netbird` bridge network
-  (see [networking.md](networking.md)) and is the only reverse-proxy address
-  management trusts (`reverseProxy.trustedHTTPProxies`).
+  (see [networking.md](networking.md)) and is trusted as the reverse proxy in
+  both `reverseProxy.trustedHTTPProxies` and `reverseProxy.trustedPeers`.
+- Its entrypoints set `aliasHeadersStrategy=delete` for `web` and `websecure`,
+  preventing spoofed header aliases while keeping legitimate headers intact.
 
 The image is pinned by `traefik_version` (Renovate-tracked). External reverse
 proxies are supported through `server.trusted_peers` (an extra trusted proxy address per
