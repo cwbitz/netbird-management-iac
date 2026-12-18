@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.0.2](https://github.com/cwbitz/netbird-management-iac/compare/v5.0.1...v5.0.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **docker:** run the install script when Compose v2 is missing ([#74](https://github.com/cwbitz/netbird-management-iac/issues/74)) ([80c6c4c](https://github.com/cwbitz/netbird-management-iac/commit/80c6c4c6299663b6876d228171e2e38fd3a757b1))
+
 ## [5.0.1](https://github.com/cwbitz/netbird-management-iac/compare/v5.0.0...v5.0.1) (2026-12-18)
 
 
