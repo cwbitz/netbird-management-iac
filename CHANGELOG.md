@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.1.0](https://github.com/cwbitz/netbird-management-iac/compare/v5.0.2...v5.1.0) (2026-12-19)
+
+
+### Features
+
+* **update:** add pinned stack update with pre-update backup ([#78](https://github.com/cwbitz/netbird-management-iac/issues/78)) ([9416c66](https://github.com/cwbitz/netbird-management-iac/commit/9416c6602934895ff99e90c8db02d57e6f90c430))
+
+
+### Bug Fixes
+
+* **make:** surface ssh-keyscan failures in hostkeys ([#76](https://github.com/cwbitz/netbird-management-iac/issues/76)) ([8cdbd46](https://github.com/cwbitz/netbird-management-iac/commit/8cdbd46ef3053e01b56709dfe9b119cc76021702))
+
 ## [5.0.2](https://github.com/cwbitz/netbird-management-iac/compare/v5.0.1...v5.0.2) (2026-12-18)
 
 
