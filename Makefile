@@ -251,8 +251,8 @@ rebuild-reset: vault-init
 .PHONY: hostkeys
 hostkeys: vault-init
 	@set -e; \
-	nh="$(HOME)/.ssh/known_hosts"; mkdir -p "$$(dirname "$$nh")"; tmp=$$(mktemp); targets=$$(mktemp); tsv=$$(mktemp); pub=$$(mktemp); failures=0; \
-	trap 'rm -f "$$tmp" "$$targets" "$$tsv" "$$pub"' EXIT; \
+	nh="$(HOME)/.ssh/known_hosts"; mkdir -p "$$(dirname "$$nh")"; tmp=$$(mktemp); targets=$$(mktemp); tsv=$$(mktemp); pub=$$(mktemp); err="$$(mktemp)"; failures=0; \
+	trap 'rm -f "$$tmp" "$$targets" "$$tsv" "$$pub" "$$err"' EXIT; \
 	if [ -f "$$nh" ]; then cp "$$nh" "$$tmp"; else : > "$$tmp"; fi; \
 	$(ANS_PLAY) -i $(INV) playbooks/host_keys.yml -e host_keys_out="$$targets" -e host_keys_hosts='$(DEPLOY_HOSTS)' >/dev/null; \
 	python3 -c 'import json,sys; [print("{}\t{}\t{}".format(t["name"],t["host"],t["port"])) for t in json.load(open(sys.argv[1]))]' "$$targets" > "$$tsv"; \
@@ -261,8 +261,10 @@ hostkeys: vault-init
 	while IFS=$$'\t' read -r name host port; do \
 		[ -n "$$name" ] || continue; \
 		echo "host key: $$name ($$host:$$port)"; \
-		if ! keys="$$(ssh-keyscan -T 5 -p "$$port" "$$host" 2>/dev/null)" || [ -z "$$keys" ]; then \
-			echo "ERROR: ssh-keyscan returned no host key for $$host:$$port; entry left unchanged" >&2; failures=1; continue; \
+		if ! keys="$$(ssh-keyscan -T 5 -p "$$port" "$$host" 2>"$$err")" || [ -z "$$keys" ]; then \
+			detail="$$(awk '!seen[$$0]++ {printf "%s ", $$0}' < "$$err" | sed 's/ *$$//')"; \
+			if [ -n "$$detail" ]; then detail=" ($$detail)"; fi; \
+			echo "ERROR: ssh-keyscan returned no host key for $$host:$$port$$detail; entry left unchanged" >&2; failures=1; continue; \
 		fi; \
 		if [ "$$port" = "22" ]; then key="$$host"; else key="[$$host]:$$port"; fi; \
 		old=$$(ssh-keygen -F "$$key" -f "$$tmp" 2>/dev/null | awk '!/^#/ && NF {print $$2" "$$3}' | sort); \
