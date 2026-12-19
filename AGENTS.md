@@ -201,6 +201,15 @@ this project's vars/vault. Rules:
   a complete, value-accurate mirror of every operator knob. The privacy check
   rejects tracked local-only trees, credential files and real addresses or host
   names; CI additionally scans the full history with `gitleaks`.
+- `make update` — compare the pinned management images (`server_version`,
+  `dashboard_version`, `traefik_version` in `roles/management/vars/main.yml`)
+  with Docker Hub's latest stable tags, print the consequences and require
+  explicit confirmation (`N/y`; `CONFIRM=1` skips the prompt but still prints
+  the warning), rewrite the newer pins, take the pre-update host backup
+  (`playbooks/backup.yml` → `/var/backups/netbird/<UTC timestamp>/` with the
+  rendered config, `netbird/` data copy and `images.txt`), then run `make
+  deploy`; `HOST`/`TAGS` are honored. No newer stable release exits without
+  backup or deploy.
 - `make dry-run` / `make deploy` — dry-run / deploy. The first `make dry-run`
   needs a bootstrapped host (run `make deploy` once so `iac` and its key exist).
   `deploy` is the one-shot

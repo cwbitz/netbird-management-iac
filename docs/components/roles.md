@@ -10,6 +10,10 @@
   Docker install, SSH service account); run by `make deploy` before `site.yml`,
   never part of `site.yml` itself.
 - `playbooks/monitoring.yml` — optional host monitoring + host security.
+- `playbooks/backup.yml` — pre-update backup run by `make update`: stops the
+  stack, copies the rendered configuration and the `/var/lib/netbird` data into
+  `/var/backups/netbird/<UTC timestamp>/`, records the image list, and restarts
+  the stack.
 - `playbooks/host_keys.yml` / `ssh_agent_load.yml` — control-node SSH helpers.
 
 ## Roles
@@ -68,3 +72,8 @@ current (see `renovate.json`).
 | traefik | dockerhub | `traefik_version` |
 | netbird-agent | ghcr.io | `netbird_agent_version` |
 | alloy | dockerhub | `alloy_version` |
+
+`make update` compares the management pins (`server_version`,
+`dashboard_version`, `traefik_version`) against the latest stable Docker Hub
+tags, rewrites the newer pins and runs the backup + deploy flow
+(see [RUNBOOK §7](../RUNBOOK.md)).

@@ -110,6 +110,8 @@ GeoLite2 DBs from `pkgs.netbird.io`. If the readiness wait times out, re-run
   (Renovate-tracked); the dashboard is pinned and tracked there too.
 - Never edit rendered files under `{{ stack_dir }}` on the host — rendering is
   the source of truth.
+- Check for and apply newer pinned NetBird server-stack images with `make update`
+  (see §7).
 
 ## 4. Tenant configuration as code
 
@@ -331,9 +333,44 @@ distro sources, restore the backups, remove that file and clear `mirrors.apt`.
 
 ## 7. Upgrade and rollback
 
-- **Upgrade**: let Renovate bump the pinned tags (or edit
+- **Update**: `make update [HOST=<hosts>]` follows the NetBird upgrade contract.
+  It queries Docker Hub for the latest stable tags of the pinned management
+  images (`netbird-server`, `dashboard`, `traefik`), compares them with
+  `roles/management/vars/main.yml` (the same pins Renovate tracks), prints the
+  update plan and the consequences (brief stack restart, automatic
+  `netbird-server` schema migrations that may be irreversible, release-notes
+  review, the datastore encryption key needed for any restore, server before
+  clients), and requires confirming with `y` at the `N/y` prompt
+  (`CONFIRM=1` skips the interactive prompt while still printing the warning).
+  On confirmation it:
+  1. rewrites only the newer pins in `roles/management/vars/main.yml` (review
+     `git diff` and commit through the normal pull-request flow; Renovate can
+     still propose the same bumps);
+  2. takes a pre-update backup on every target host under
+     `/var/backups/netbird/<UTC timestamp>/` (`playbooks/backup.yml`): briefly
+     stops the stack, copies `config.yaml`, `dashboard.env`,
+     `docker-compose.yml` (mode `0600`), the `netbird/` copy of
+     `/var/lib/netbird`, and `images.txt`, then restarts the stack;
+  3. runs the full `make deploy` flow (server, tenant, monitoring; honors
+     `HOST` and `TAGS`).
+  With no newer stable release it exits without backing up or deploying. The
+  backups contain server state and configuration secrets, are root-only, and
+  accumulate on the host — remove old ones when no longer needed. If the
+  backup or deploy fails after the pins were written, fix the cause and run
+  `make deploy` (the pins are already updated).
+- **Manual upgrade**: let Renovate bump the pinned tags (or edit
   `roles/management/vars/main.yml`), then `make deploy`.
-- **Version rollback**: set the previous tag and re-run `make deploy`.
+- **Version rollback** after an upgrade: restore the previous pins (revert the
+  pin change or edit `roles/management/vars/main.yml`), restore the pre-update
+  data copy into the server container on the host, then run `make deploy` with
+  the previous pins:
+  ```bash
+  ssh <host> 'cd /opt/netbird && docker compose stop netbird-server \
+    && docker compose cp -a /var/backups/netbird/<UTC timestamp>/netbird/. netbird-server:/var/lib/netbird/'
+  make deploy
+  ```
+  A schema migration may be irreversible, so restore the matching pre-update
+  data backup rather than only reverting the images.
 - **Full rollback**: reinstall from a snapshot you keep outside this project
   (the data volume **and** the same `vault.yml`).
 - **Config rollback**: `git revert` or edit the per-host vars, then `make
@@ -431,6 +468,11 @@ to skip.
 - [ ] `make dry-run` on a bootstrapped host exits 0; a fresh host needs
       `make deploy` first (bootstrap creates the `iac` account/key); a placeholder
       `ansible_host` is refused with `make prep` named.
+- [ ] `make update` requires confirming `y` at the `N/y` prompt (or
+      `CONFIRM=1`), prints the consequences, rewrites only newer pins, saves
+      `/var/backups/netbird/<UTC timestamp>/` with the config, `netbird/` data
+      and `images.txt`, then deploys; cancelling or having no updates leaves
+      pins and hosts untouched.
 - [ ] `make deploy`: `iac` created with passwordless sudo and the configured
       keys; a second run changes nothing.
 - [ ] `make deploy`: server, dashboard and proxy up; 80/443 and 3478 reachable, the

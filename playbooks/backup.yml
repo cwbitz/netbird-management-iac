@@ -1,0 +1,111 @@
+---
+- name: Back up the NetBird server before an upgrade
+  hosts: management
+  gather_facts: false
+  vars:
+    netbird_backup_root: "/var/backups/netbird"
+  tasks:
+    - name: "Backup | Check the rendered stack"
+      ansible.builtin.stat:
+        path: "{{ stack_dir }}/docker-compose.yml"
+      register: netbird_backup_stack
+
+    - name: "Backup | Report when no stack exists yet"
+      ansible.builtin.debug:
+        msg: "No rendered stack at {{ stack_dir }}; nothing to back up."
+      when: not netbird_backup_stack.stat.exists
+
+    - name: "Backup | Save the stack state before the upgrade"
+      when: netbird_backup_stack.stat.exists
+      block:
+        - name: "Backup | Timestamp the backup"
+          ansible.builtin.set_fact:
+            netbird_backup_dir: >-
+              {{ netbird_backup_root }}/{{ lookup('pipe', 'date -u +%Y%m%dT%H%M%SZ') }}
+
+        - name: "Backup | Create the backup directory"
+          ansible.builtin.file:
+            path: "{{ netbird_backup_dir }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0700"
+
+        - name: "Backup | Stop the stack for a consistent data copy"
+          community.docker.docker_compose_v2:
+            project_src: "{{ stack_dir }}"
+            project_name: "{{ netbird_project_name }}"
+            state: stopped
+
+        - name: "Backup | Copy the rendered configuration"
+          ansible.builtin.copy:
+            src: "{{ stack_dir }}/{{ item }}"
+            dest: "{{ netbird_backup_dir }}/{{ item }}"
+            remote_src: true
+            owner: root
+            group: root
+            mode: "0600"
+          loop:
+            - config.yaml
+            - dashboard.env
+            - docker-compose.yml
+
+        - name: "Backup | Prepare the data copy directory"
+          ansible.builtin.file:
+            path: "{{ netbird_backup_dir }}/netbird"
+            state: directory
+            owner: root
+            group: root
+            mode: "0700"
+
+        - name: "Backup | Copy the NetBird data volume"
+          ansible.builtin.command:
+            argv:
+              - docker
+              - compose
+              - --project-name
+              - "{{ netbird_project_name }}"
+              - --project-directory
+              - "{{ stack_dir }}"
+              - -f
+              - "{{ stack_dir }}/docker-compose.yml"
+              - cp
+              - -a
+              - "netbird-server:/var/lib/netbird/."
+              - "{{ netbird_backup_dir }}/netbird/"
+          changed_when: true
+
+        - name: "Backup | Read the deployed image list"
+          ansible.builtin.command:
+            argv:
+              - docker
+              - compose
+              - --project-name
+              - "{{ netbird_project_name }}"
+              - --project-directory
+              - "{{ stack_dir }}"
+              - -f
+              - "{{ stack_dir }}/docker-compose.yml"
+              - config
+              - --images
+          register: netbird_backup_images
+          changed_when: false
+
+        - name: "Backup | Save the deployed image list"
+          ansible.builtin.copy:
+            content: "{{ netbird_backup_images.stdout }}\n"
+            dest: "{{ netbird_backup_dir }}/images.txt"
+            owner: root
+            group: root
+            mode: "0600"
+
+        - name: "Backup | Report the backup location"
+          ansible.builtin.debug:
+            msg: "Pre-update backup saved to {{ netbird_backup_dir }}"
+      always:
+        - name: "Backup | Restart the stack"
+          community.docker.docker_compose_v2:
+            project_src: "{{ stack_dir }}"
+            project_name: "{{ netbird_project_name }}"
+            state: present
+          when: netbird_backup_stack.stat.exists

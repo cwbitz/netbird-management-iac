@@ -100,7 +100,8 @@ agent-check: ensure-keychain
 	fi
 
 HELP_TARGETS := install prep edit view \
-                deploy dry-run print \
+                deploy update \
+                dry-run print \
                 help
 
 .PHONY: help
@@ -356,7 +357,8 @@ lint: vault-init validate-knobs
 	$(ANS_PLAY) --syntax-check playbooks/tenant.yml
 	$(ANS_PLAY) --syntax-check playbooks/bootstrap.yml
 	$(ANS_PLAY) --syntax-check playbooks/monitoring.yml
-	ansible-lint playbooks/site.yml playbooks/tenant.yml playbooks/bootstrap.yml playbooks/monitoring.yml
+	$(ANS_PLAY) --syntax-check playbooks/backup.yml
+	ansible-lint playbooks/site.yml playbooks/tenant.yml playbooks/bootstrap.yml playbooks/monitoring.yml playbooks/backup.yml
 	python3 scripts/audit_example_knobs.py
 	python3 scripts/check_host_keys.py
 	python3 scripts/check_repo_privacy.py
@@ -393,6 +395,23 @@ deploy: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Boots
 		echo "==> Converging the host monitoring (playbooks/monitoring.yml)..."; \
 		$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/monitoring.yml $(DEPLOY_ARG); \
 	fi
+
+.PHONY: update
+update: ## Update pinned NetBird stack images to latest stable releases, back up, then deploy; prompts for confirmation (CONFIRM=1 skips it)
+	@set -e; \
+	test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every host is is_test_host: true; pass HOST=<name> to update a test host deliberately." >&2; exit 1; }; \
+	set +e; \
+	python3 $(CURDIR)/scripts/updates.py apply $(if $(filter 1,$(CONFIRM)),--yes,); \
+	rc=$$?; \
+	set -e; \
+	if [ "$$rc" -eq 3 ]; then \
+		exit 0; \
+	fi; \
+	[ "$$rc" -eq 0 ] || exit "$$rc"; \
+	$(MAKE) --no-print-directory HOST='$(HOST)' vault-init hostkeys validate-knobs agent-fallback; \
+	echo "==> Saving a pre-update backup on the target host(s)..."; \
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/backup.yml $(DEPLOY_ARG); \
+	$(MAKE) --no-print-directory deploy HOST='$(HOST)' TAGS='$(TAGS)' REBUILD='$(REBUILD)'
 
 .PHONY: plan
 plan: vault-init agent-fallback ## Tenant config-as-code: read-only diff (safe)

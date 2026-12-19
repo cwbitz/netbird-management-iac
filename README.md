@@ -91,6 +91,7 @@ defaulting to the single management node.
 | Host firewall (default-deny inbound; mesh contract 80/443/tcp, 3478/udp) | `firewall.enabled: true` | [Runbook §5b](docs/RUNBOOK.md) |
 | SSH hardening (key-only admin by default; root policy via `sshd.permit_root_login`) | applied by `site.yml` (`sshd.*`) | [Runbook §5b](docs/RUNBOOK.md) |
 | Region-restricted APT / Docker mirrors | `mirrors.apt`, `mirrors.docker_registry` | [Runbook §6](docs/RUNBOOK.md) |
+| Update pinned stack images (warns, backs up, then deploys) | `make update` | [Runbook §7](docs/RUNBOOK.md) |
 | External identity providers (OIDC) | Dashboard / API | [`docs/IDP.md`](docs/IDP.md) |
 
 ## Layout
