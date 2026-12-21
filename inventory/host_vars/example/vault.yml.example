@@ -14,15 +14,15 @@
 # (users.<id>.ssh.public_key / private_key, users.admin.create/name); this file
 # holds only the passwords. Account passwords are hashed on the host with a
 # per-account random salt and never rotated on re-runs.
-vault_host_root_password: ""
+vault_user_root_pam_password: ""
 # The optional human 'admin' operator account is created only when
 # users.admin.create is true in main.yml; it always gets a password (generated
 # here when left empty) plus any configured key.
-vault_host_admin_password: ""
+vault_user_admin_pam_password: ""
 # The `iac` automation account is fixed (`iac`); it uses key auth when
 # users.iac.ssh.public_key is set and also keeps this PAM password for console
 # recovery (generated here when left empty).
-vault_host_iac_password: ""
+vault_user_iac_pam_password: ""
 
 # --- Optional first-owner bootstrap ------------------------------------------
 # The owner email/name live in main.yml; this is only the first owner's password
@@ -47,9 +47,9 @@ vault_owner_password: ""
 #   vault_relay_auth_secret                 relay auth secret (auto-generated
 #                                           internal; leave unedited)
 #   vault_owner_password                    first owner password
-#   vault_host_iac_password                 service account PAM password
+#   vault_user_iac_pam_password                 service account PAM password
 
-#   vault_host_admin_password               admin PAM password (only when
+#   vault_user_admin_pam_password               admin PAM password (only when
 #                                           users.admin.create is true)
 # Back up both this file and the host data; only vault_datastore_encryption_key is
 # unrecoverable if lost.

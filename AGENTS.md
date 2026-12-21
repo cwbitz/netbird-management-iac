@@ -60,13 +60,13 @@ this project's vars/vault. Rules:
   placeholder, and the site preflight rejects it until it is replaced.
 - `inventory/host_vars/<hostname>/vault.yml` — **gitignored, never committed**
   (even encrypted). The single per-host encrypted vault, holding **only
-  credentials**: the SSH identity passwords (`vault_host_iac_password` /
-  `vault_host_admin_password` / `vault_host_root_password`), the optional
+  credentials**: the SSH identity passwords (`vault_user_iac_pam_password` /
+  `vault_user_admin_pam_password` / `vault_user_root_pam_password`), the optional
   first-owner password (`vault_owner_password`), values the control node generates
   when the user leaves them empty and passes TO the host
   (`vault_datastore_encryption_key`, `vault_session_cookie_encryption_key`,
-  `vault_relay_auth_secret`, `vault_owner_password`, `vault_host_iac_password`,
-  `vault_host_admin_password` (only when `users.admin.create` is true)), and the
+  `vault_relay_auth_secret`, `vault_owner_password`, `vault_user_iac_pam_password`,
+  `vault_user_admin_pam_password` (only when `users.admin.create` is true)), and the
   secrets the host returns (see below). Every non-secret value — the ACME
   contact email (`server.acme_email`), the first owner (the `netbird_users` entry with
   `role: owner`), hostnames, URLs, paths and toggles — lives in the `main.yml`
@@ -346,9 +346,9 @@ this project's vars/vault. Rules:
   `iac` it creates `iac`. Every explicitly set `users.<id>.ssh.public_key` is
   authorized for the matching account (unset ignored, never generated); for
   `iac` a missing key falls back to a password from
-  `vault_host_iac_password` (generated when empty). The optional human `admin`
+  `vault_user_iac_pam_password` (generated when empty). The optional human `admin`
   account is created only when `users.admin.create` is set and always gets a
-  password (generated into `vault_host_admin_password` when empty) plus any
+  password (generated into `vault_user_admin_pam_password` when empty) plus any
   configured key. Passwords are hashed with a per-account random salt and applied
   with `update_password: on_create`, so re-runs are idempotent and a host-side
   password rotation is preserved. `iac` gets passwordless sudo; `admin` gets
