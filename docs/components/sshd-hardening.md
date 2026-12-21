@@ -50,21 +50,19 @@ so the role verifies instead of trusting:
    survive: the `iac` identity's public key, or root's when
    `sshd.permit_root_login` allows it (else nothing runs). With
    `sshd.password_authentication: true` the key probe is skipped.
-2. **Policy ownership** — an existing project-managed drop-in that declares a
-   different policy fails loudly instead of being overwritten.
-3. **Before loading** — the rendered drop-in is validated with `sshd -t`; a bad
+2. **Before loading** — the rendered drop-in is validated with `sshd -t`; a bad
    file fails while the running sshd still serves the previous configuration.
-4. **After loading** — the effective configuration is asserted with `sshd -T`
+3. **After loading** — the effective configuration is asserted with `sshd -T`
    (`pubkeyauthentication yes`, the configured password, keyboard-interactive
    and root-login values), which catches a pre-existing drop-in that wins the
    first-obtained-value rule.
-5. **Then the login is re-proven** — a fresh, key-only (`BatchMode`,
+4. **Then the login is re-proven** — a fresh, key-only (`BatchMode`,
    `PreferredAuthentications=publickey`) connection as the chosen identity
    (`iac`, or root) from the control node must succeed when password login is
    closed. The probe runs as the control-node operator (`ansible_become: false`
    on the delegated task), not as root.
 
-Any failure at 2–5 triggers the `rescue`: the drop-in is restored to its
+Any failure at 2–4 triggers the `rescue`: the drop-in is restored to its
 previous state (or removed when there was none), sshd is reloaded, and the run
 fails loudly. A locked-out host is therefore a failed run, not a silent state.
 
