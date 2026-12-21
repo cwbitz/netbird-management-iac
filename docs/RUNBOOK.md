@@ -302,11 +302,14 @@ sshd:
   keep SSH for it. Details:
   [`components/sshd-hardening.md`](components/sshd-hardening.md).
 - Rollback (or console recovery):
-  `ssh <host> 'systemctl disable --now firewall && nft delete table inet basefw'`
-  for the firewall;
+  set `firewall.enabled: false` and run `make deploy TAGS=firewall` (or `make
+  deploy`) to converge the firewall off; when SSH is already affected, recover
+  from the provider console with
+  `systemctl disable --now firewall && nft delete table inet basefw`, then set
+  `firewall.enabled: false`. For SSH,
   `rm /etc/ssh/sshd_config.d/00-sshd-hardening.conf && systemctl reload ssh`
-  for SSH — then set `firewall.enabled: false` / `sshd.password_authentication:
-  true` so a later deploy keeps the recovered policy.
+  from the provider console, then set `sshd.password_authentication: true` so a
+  later deploy keeps the recovered policy.
 
 ## 6. Mirrors for region-restricted hosts (optional)
 
@@ -376,9 +379,10 @@ distro sources, restore the backups, remove that file and clear `mirrors.apt`.
   (the data volume **and** the same `vault.yml`).
 - **Config rollback**: `git revert` or edit the per-host vars, then `make
   deploy`.
-- **Firewall rollback**: `systemctl disable --now firewall && nft delete
-  table inet basefw` (provider console if SSH is affected), then set
-  `firewall.enabled: false` and re-run.
+- **Firewall rollback**: set `firewall.enabled: false` and run `make deploy
+  TAGS=firewall` (or `make deploy`): the cleanup path stops and disables
+  `firewall.service`, drops the loaded `inet basefw` table and removes the unit
+  and rendered ruleset. Use the provider console if SSH is affected.
 - **SSH hardening rollback**: `rm /etc/ssh/sshd_config.d/00-sshd-hardening.conf
   && systemctl reload ssh` (provider console), then set
   `sshd.password_authentication: true` and re-run.
@@ -390,7 +394,7 @@ distro sources, restore the backups, remove that file and clear `mirrors.apt`.
 | TLS / OIDC not answering | Domain A record resolves to the host; TCP 80/443 open; `docker logs netbird-traefik`. |
 | STUN / relay clients fail | UDP 3478 open; Traefik owns `172.30.0.10`. |
 | `prometheus-node-exporter` failed after a reboot | The overlay address was never created: the drop-in waits ~90s then gives up (5 retries). Check `docker ps` / `ip -br addr show wt0` / `journalctl -u prometheus-node-exporter`. A manual `systemctl start prometheus-node-exporter` clears it once the overlay is up. |
-| Dashboard/API answer locally but not from the internet (firewall applied) | `nft list table inet basefw` — the declared TCP ports must be there (the NetBird agent adds one extra `iifname "wt0" counter … accept` rule of its own; that is expected). `make deploy TAGS=firewall` re-verifies them from the control node. Roll back with `systemctl disable --now firewall && nft delete table inet basefw`. |
+| Dashboard/API answer locally but not from the internet (firewall applied) | `nft list table inet basefw` — the declared TCP ports must be there (the NetBird agent adds one extra `iifname "wt0" counter … accept` rule of its own; that is expected). `make deploy TAGS=firewall` re-verifies them from the control node. Roll back by setting `firewall.enabled: false` and running `make deploy TAGS=firewall` (provider console if SSH is affected). |
 | `make deploy TAGS=sshd` failed and the host kept its previous SSH policy | Expected: the role reverted the drop-in and failed. Read the failing task (the key-only login probe is the usual one): the `iac` key must be authorized by `make deploy` and accepted by OpenSSH (`make agent-load` for a `/mnt/c` key). |
 | No usable SSH login after hardening | Recover from the provider console: `rm /etc/ssh/sshd_config.d/00-sshd-hardening.conf && systemctl reload ssh`, then set `sshd.password_authentication: true` and re-run. |
 | `make dry-run` fails before gathering facts with `Permission denied` | The host has no `iac` account yet; the first run must be `make deploy` (bootstrap creates the account/key). |
@@ -454,6 +458,9 @@ to skip.
       receiver) fails the run and names the knob.
 - [ ] `firewall.enabled: true`: only 80/TCP, 443/TCP and 3478/UDP (plus SSH and
       WireGuard) are open; the rule set is identical on a re-run.
+- [ ] `firewall.enabled: false`: the unit is stopped and disabled, the loaded
+      `inet basefw` table and the unit/ruleset files are removed; a re-run
+      changes nothing; re-enabling renders and loads the table again.
 - [ ] `sshd` with `password_authentication: false` and no keyed login: refuses
       before writing; break the verification on purpose and the config rolls back.
 - [ ] Each `sshd.permit_root_login` value (`no`, `prohibit-password` — the latter

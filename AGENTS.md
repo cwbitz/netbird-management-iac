@@ -326,7 +326,9 @@ this project's vars/vault. Rules:
   work. The full contract is in `docs/components/networking.md`. The optional host
   firewall (`firewall.enabled`) enforces exactly that contract rather than
   replacing it — it defaults to the same three ports and re-verifies them from the
-  control node after applying.
+  control node after applying. When disabled, `site.yml` runs the role's cleanup
+  tasks (`tasks_from: cleanup`) to stop and disable the unit, drop the loaded
+  table and remove the unit and rendered ruleset.
 - SSH hardening (`roles/sshd`) is applied by `site.yml` on every deploy and is
   **self-protecting**: it closes password and keyboard-interactive logins by
   default (`sshd.password_authentication: false`,
