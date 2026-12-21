@@ -256,7 +256,10 @@ this project's vars/vault. Rules:
   CrowdSec metrics (`:6060`), the CrowdSec LAPI (`:8080`, reachable by the
   central CrowdSec web UI over the mesh as well as local clients) and Alloy's
   HTTP endpoint (`:12345`) bind the overlay address only (no public/listener;
-  boot drop-ins wait for the overlay so the binds survive a reboot). The agent resolves its setup key
+  boot drop-ins wait for the overlay so the binds survive a reboot). With every
+  component disabled `monitoring.yml` runs the monitoring and agent cleanup
+  tasks, removing the stack and overlay agent container while keeping packages
+  and rendered files. The agent resolves its setup key
   (`netbird_peer_setup_key`) from the host's own vault
   (the route-less `rhost_setup_key`, which assigns the `rhost` group and
   grants no exit/LAN routes)

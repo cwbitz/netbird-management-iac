@@ -4,15 +4,24 @@
     path: "{{ agent_dir }}/docker-compose.yml"
   register: agent_compose
 
+- name: "Agent | Stat the Docker socket"
+  ansible.builtin.stat:
+    path: /var/run/docker.sock
+  register: agent_cleanup_docker_socket
+
 - name: "Agent | Remove the agent stack"
   community.docker.docker_compose_v2:
     project_src: "{{ agent_dir }}"
     project_name: "{{ agent_project_name }}"
     state: absent
-  when: agent_compose.stat.exists
+  when:
+    - agent_compose.stat.exists
+    - agent_cleanup_docker_socket.stat.exists
 
 - name: "Agent | Remove a leftover agent container"
   community.docker.docker_container:
     name: netbird
     state: absent
-  when: not agent_compose.stat.exists
+  when:
+    - not agent_compose.stat.exists
+    - agent_cleanup_docker_socket.stat.exists

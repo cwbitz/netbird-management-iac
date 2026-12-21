@@ -253,8 +253,9 @@ the monitoring containers (the compose project in `/opt/monitoring` and the
 CrowdSec blocklist importer). Setting `verify_receiver.mode` back to `disabled`
 removes the local receiver on the next run. Packages, the compose file and the
 rendered configuration are kept, so re-enabling needs no reinstall. With every
-component disabled the playbook includes only the cleanup tasks, and a unit that
-does not exist on the host is left alone instead of failing.
+component disabled the playbook includes only the cleanup tasks, removes the
+overlay agent stack (keeping its rendered compose file), and a unit that does
+not exist on the host is left alone instead of failing.
 
 node_exporter has no listen-address knob: it binds the host's **overlay address
 only** — there is no local or public listener, and the central Prometheus scrapes
@@ -524,6 +525,9 @@ to skip.
 - [ ] Disable each monitoring component in turn: the units stop and are
       disabled, the Alloy stack and the CrowdSec blocklist importer are removed,
       packages are kept; re-enabling restores it without reinstalling.
+- [ ] Disable every monitoring component: the overlay agent stack is removed as
+      well, its rendered compose file is kept, and a re-run changes nothing;
+      re-enabling deploys the agent again.
 - [ ] A component whose package was never installed is skipped, not failed.
 - [ ] `GET /api/peers` returns stable `ip`, `dns_label` and `groups`; the three
       setup keys map to the documented groups; embedded DNS resolves a peer name
