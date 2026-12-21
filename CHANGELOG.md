@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.0.1](https://github.com/cwbitz/netbird-management-iac/compare/v6.0.0...v6.0.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **audit:** stop exempting retired ssh identity wiring names ([#92](https://github.com/cwbitz/netbird-management-iac/issues/92)) ([7150801](https://github.com/cwbitz/netbird-management-iac/commit/71508014bdd36f0242a1ddeba05426992082e293))
+
 ## [6.0.0](https://github.com/cwbitz/netbird-management-iac/compare/v5.1.1...v6.0.0) (2026-12-21)
 
 
