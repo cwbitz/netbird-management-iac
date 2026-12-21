@@ -1,0 +1,17 @@
+---
+- name: "Tenant | Persist each newly created setup key secret in the vault"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: store_secret
+  vars:
+    secret_store_file: "vault.yml"
+    secret_store_var: "vault_{{ key_result.item.name | regex_replace('[^A-Za-z0-9_]', '_') }}"
+    secret_store_value: "{{ key_result.setup_key.key }}"
+  loop: "{{ (netbird_setup_key_results | default({'results': []})).results }}"
+  loop_control:
+    loop_var: key_result
+    label: "{{ key_result.item.name }}"
+  when:
+    - tenant_commit | bool
+    - key_result.changed | default(false)
+    - (key_result.setup_key.key | default('', true)) | length > 0
