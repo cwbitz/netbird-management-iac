@@ -23,7 +23,10 @@
   `/etc/sudoers.d/iac` drop-in.
 - `roles/sshd/` — SSH policy drop-in, applied on every `site.yml` run (see
   [sshd-hardening.md](sshd-hardening.md)).
-- `roles/firewall/` — optional base firewall (`firewall.enabled`).
+- `roles/firewall/` — optional base firewall (`firewall.enabled`). When disabled,
+  `site.yml` runs the role's `cleanup.yml` (`tasks_from: cleanup`) to stop and
+  disable the managed unit, drop the loaded `inet basefw` table and remove the
+  unit and rendered ruleset.
 - `roles/management/` — the deploy: preflight, secret provisioning, config
   rendering, `docker_compose_v2`, TLS readiness, first-owner bootstrap (see
   [server.md](server.md)). `vars/main.yml` holds every image tag behind a
