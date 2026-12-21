@@ -33,7 +33,7 @@ import re
 import sys
 
 WIRING = {
-    "ssh_identities", "ssh_identity", "ssh_user", "ssh_password",
+    "ssh_user", "ssh_password",
     "ssh_privkey_file", "ssh_become", "ssh_common_args",
     "ansible_user", "ansible_password", "ansible_ssh_private_key_file",
     "ansible_become", "ansible_ssh_common_args", "become", "user", "password",
