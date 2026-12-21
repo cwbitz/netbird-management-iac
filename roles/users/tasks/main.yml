@@ -128,22 +128,6 @@
   no_log: true
   when: not ansible_check_mode
 
-- name: "Users | Find legacy project sudoers drop-ins"
-  ansible.builtin.find:
-    paths: /etc/sudoers.d
-    patterns:
-      - "90-netbird-*"
-      - "90-users"
-  register: users_legacy_sudoers
-  when: not ansible_check_mode
-
-- name: "Users | Remove legacy project sudoers drop-ins"
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ users_legacy_sudoers.files | default([]) }}"
-  when: not ansible_check_mode
-
 - name: "Users | Render the sudoers drop-in"
   ansible.builtin.template:
     src: sudoers.j2
