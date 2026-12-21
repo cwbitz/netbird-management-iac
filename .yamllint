@@ -7,3 +7,4 @@ ignore:
   - "collections/"
   - ".ansible/"
   - ".cache/"
+  - "backup/"
