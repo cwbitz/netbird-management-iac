@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.2.2](https://github.com/cwbitz/netbird-management-iac/compare/v6.2.1...v6.2.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **monitoring:** prune stale CrowdSec firewall bouncer registrations ([#13](https://github.com/cwbitz/netbird-management-iac/issues/13)) ([bf16af4](https://github.com/cwbitz/netbird-management-iac/commit/bf16af42c814acc093b448de728f2f26463b9508))
+* **tenant:** persist setup keys when an apply fails partway ([#12](https://github.com/cwbitz/netbird-management-iac/issues/12)) ([87c513c](https://github.com/cwbitz/netbird-management-iac/commit/87c513c80d38dbc8598812d3d89c3cdc48ebdf8d))
+
 ## [6.2.1](https://github.com/cwbitz/netbird-management-iac/compare/v6.2.0...v6.2.1) (2026-12-21)
 
 
