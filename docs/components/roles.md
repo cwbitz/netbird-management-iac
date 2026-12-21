@@ -31,14 +31,18 @@
 - `roles/agent/` — runs the NetBird agent container (`agent_dir` =
   `/opt/netbird-agent`) so the host joins the overlay; used by `roles/monitoring`
   (no standalone playbook). `netbird_peer_setup_key` decides the peer's group.
+  When monitoring is disabled, `monitoring.yml` runs the role's `cleanup.yml`
+  (`tasks_from: cleanup`) to remove the agent compose stack, or a leftover
+  `netbird` container, while keeping the rendered compose file.
 - `roles/monitoring/` — optional, opt-in (`make monitoring`): apt-installs
   `prometheus-node-exporter` + `crowdsec` + `crowdsec-firewall-bouncer` on a
   Debian-family host and includes the `agent` role. The play sets
   `gather_facts: false` and the role gathers facts itself. With every
-  `monitoring` component disabled the play runs only the role's `cleanup.yml`
-  (`tasks_from`), which stops and disables the monitoring units, removes the
-  Alloy containers (the compose project in `/opt/monitoring`) and the CrowdSec
-  blocklist importer container, and keeps the packages and rendered files; with
+  `monitoring` component disabled the play runs only the cleanup tasks (the
+  role's `cleanup.yml` and the agent's `cleanup.yml`), which stop and disable
+  the monitoring units, remove the Alloy containers (the compose project in
+  `/opt/monitoring`), the CrowdSec blocklist importer container and the overlay
+  agent stack, and keep the packages and rendered files; with
   any component enabled the full role runs and also converges every component
   toggle set to `false` off (see [RUNBOOK §5](../RUNBOOK.md)).
 - `roles/helpers/` — a real role (no `tasks/main.yml`), always invoked via
