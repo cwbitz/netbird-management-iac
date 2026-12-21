@@ -421,11 +421,13 @@ ssh <host> 'cd /opt/netbird && docker compose ps'
 - The vault password file is required to decrypt any vault.
 - Keep a copy of `vault.yml` (which holds the datastore key) off-host.
 
-## 10. Manual verification on a disposable host
+## 10. Manual verification on a disposable or designated host
 
-The cases `tests/` cannot cover. Run them on a throwaway host with a throwaway
-domain (never a live one): read-only checks first, destructive ones last, and keep
-evidence under `/tmp/opencode/test-run-<stamp>/artifacts/<case>/`, redacted. The
+The cases `tests/` cannot cover. Prefer a throwaway host with a throwaway domain;
+a live host explicitly designated by the operator may also be used after saving
+the encrypted vault and backing up host state, restoring the desired state
+afterwards. Read-only checks first, destructive ones last, and keep evidence
+under `/tmp/opencode/test-run-<stamp>/artifacts/<case>/`, redacted. The
 expected result is the contract — a deviation is a defect to record, not a reason
 to skip.
 

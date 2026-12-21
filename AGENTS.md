@@ -44,8 +44,10 @@ this project's vars/vault. Rules:
   - `observability` — the central monitoring stack host (scrapes `rhost` and
     `home-router`; their peers push logs to it);
   - `rhost` — observed-only remote hosts with no routes (e.g. this server host).
-  Setup keys assign them: `docker_host_setup_key` → [home-router, observability];
-  `rhost_setup_key` → [rhost]; `admin_setup_key` → [admin].
+  Setup keys assign them: `home_router_setup_key` → [home-router];
+  `rhost_setup_key` → [rhost]; `admin_setup_key` → [admin]. The
+  `observability` group is not assigned automatically by a setup key in this
+  tenant; add it explicitly to a peer or setup key when a consumer must join it.
 - **Discovery inputs** for a consumer (held in the consumer's own vault): the
   management URL and a service-user PAT. Per-peer `ip` / `dns_label` / `groups`
   come straight from `GET /api/peers`; nothing needs to be exported from here.
@@ -394,22 +396,23 @@ Two layers, and only one of them is executable:
 - **Automated** — `make lint` (syntax check, ansible-lint, the knob schema, the
   example audit, the host-key and repository-privacy checks, `gitleaks`) and
   `make test` (the helper suite under `tests/`). Both run in CI on every change.
-- **Manual** — the cases that need a disposable host, a throwaway domain and
+- **Manual** — the cases that need a designated host, a throwaway domain and
   destructive steps. They are a checklist in `docs/RUNBOOK.md` §10 and are re-run
   when a role or the bootstrap changes. They are not automated:
   `tests/` covers the helpers, not a live SSH session.
 
 ### Environment and safety boundaries
 
-- **Live hosts are read-only.** Inspect them with `make print`, `make view`,
-  `docker inspect`, `systemctl status` and external probes. No deploy, bootstrap,
-  firewall or SSH-hardening run targets a live host.
-- **Every state-changing or destructive case runs on a disposable Debian-family
-  host** (systemd, Docker Engine with Compose v2, nftables, sshd) that can be
-  rebuilt from scratch.
-- **Isolate the test environment**: its own inventory (never the real
+- **State-changing and destructive cases** run on a disposable Debian-family
+  host (systemd, Docker Engine with Compose v2, nftables, sshd) whenever one is
+  available, or on a live host explicitly designated by the operator after
+  backing up the encrypted vault and host state; restore the desired state
+  afterwards.
+- **Isolate a disposable test environment**: its own inventory (never the real
   `inventory/hosts.yml`), its own vault password file, its own domain and DNS
-  record. Reusing a live domain breaks ACME validation and the STUN contract.
+  record. Reusing a live domain on a disposable host breaks ACME validation and
+  the STUN contract. A designated live host may use its real inventory and domain
+  after the backup above.
 - **Ask before creating resources** — hosts, domains, DNS records — and before
   anything that costs money or touches a system outside the test host.
 - **Order of work**: read-only checks first, then state-changing cases, then
@@ -440,7 +443,7 @@ Two layers, and only one of them is executable:
 ### Definition of done
 
 - `make lint` and `make test` green;
-- the manual checklist passes on the disposable host, and a second run at the
+- the manual checklist passes on the designated host, and a second run at the
   same desired state reports `changed=0` outside the documented non-idempotent
   steps;
 - every destructive path fails safely with an actionable message;
@@ -478,5 +481,5 @@ Two layers, and only one of them is executable:
 - `docs/components/tenant-config.md` — tenant config-as-code + collection gotchas.
 - `docs/components/roles.md` — playbooks/roles layout, platform, image baseline.
 - `docs/RUNBOOK.md` — operational procedures, including §10 the manual
-  verification checklist for a disposable host.
+  verification checklist for a disposable or designated host.
 - `docs/IDP.md` — external identity providers.
