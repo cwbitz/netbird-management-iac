@@ -98,7 +98,7 @@ agent-check: ensure-keychain
 		exit 1; \
 	fi
 
-HELP_TARGETS := install prep edit view \
+HELP_TARGETS := install prep edit view rotate \
                 deploy update \
                 dry-run print \
                 help
@@ -447,3 +447,21 @@ print: vault-init ## Print a host's resolved variables, including decrypted vaul
 	ansible -i $(INV) "$$host" -m ansible.builtin.debug -a "var=hostvars[inventory_hostname]"; \
 	tenant="$(INVENTORY_DIR)/host_vars/$$host/.config/netbird/tenant.yml"; \
 	if [ -f "$$tenant" ]; then echo "== tenant desired state ($$tenant)"; cat "$$tenant"; else echo "== tenant desired state: (none)"; fi
+
+SECRET ?=
+ROTATE_POSITIONAL := $(filter-out rotate,$(MAKECMDGOALS))
+ROTATE_SECRETS := $(strip $(subst $(comma), ,$(SECRET)) $(ROTATE_POSITIONAL))
+ifneq ($(filter rotate,$(MAKECMDGOALS)),)
+$(foreach secret,$(ROTATE_POSITIONAL),$(eval $(secret):; @:))
+endif
+ROTATE_VAULT_KEYS := vault_crowdsec_blocklist_import_bouncer_key vault_crowdsec_blocklist_import_machine_password vault_crowdsec_webui_machine_password vault_host_admin_password vault_host_iac_password vault_owner_password vault_relay_auth_secret vault_session_cookie_encryption_key vault_service_admin_access_token
+ROTATE_APPLY := deploy
+
+.PHONY: rotate
+rotate: vault-init ## Rotate project-generated vault secrets; make rotate <SECRET>... HOST=<host> (default: all generated)
+	@set -e; hosts="$(strip $(subst $(comma), ,$(DEPLOY_HOSTS)))"; set -- $$hosts; if [ "$$#" -ne 1 ]; then echo "ERROR: rotate needs exactly one HOST; pass HOST=<host>." >&2; exit 2; fi; host="$$1"; \
+	python3 $(CURDIR)/scripts/rotate_vault.py "inventory/host_vars/$$host/vault.yml" \
+		--backup-dir "backup/vaults/$$host" \
+		--allowed "$(ROTATE_VAULT_KEYS)" \
+		$(if $(ROTATE_SECRETS),--keys "$(ROTATE_SECRETS)",--keys "$(ROTATE_VAULT_KEYS)"); \
+	$(MAKE) --no-print-directory $(ROTATE_APPLY) HOST="$$host"
