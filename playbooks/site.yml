@@ -81,6 +81,8 @@
       ansible.builtin.include_role:
         name: firewall
         tasks_from: cleanup
+        apply:
+          tags: [firewall]
       when: not (firewall_enabled | default(false) | bool)
 
     - name: "Firewall | Verify the public contract from the control node"
@@ -88,4 +90,6 @@
       ansible.builtin.include_role:
         name: firewall
         tasks_from: verify
+        apply:
+          tags: [firewall]
       when: firewall_enabled | default(false) | bool
