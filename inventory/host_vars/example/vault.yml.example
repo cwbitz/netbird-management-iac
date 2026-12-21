@@ -1,15 +1,15 @@
 # ==============================================================================
 # Per-host secrets schema (inventory/host_vars/example/vault.yml.example)
 # ==============================================================================
-# `make host-init` copies this schema into host_vars/<hostname>/vault.yml and
-# encrypts it; edit with `make vault-edit HOST=<hostname>`. Gitignored, never
+# `make prep` copies this schema into host_vars/<hostname>/vault.yml and
+# encrypts it; edit with `make edit HOST=<hostname>`. Gitignored, never
 # committed. Holds operator-set values, control-generated values passed to the
 # host, and host-returned secrets; the vault password lives outside the repo
 # (`make vault-init`).
 # ==============================================================================
 
 # --- SSH connection identity -------------------------------------------------
-# host-bootstrap probes [iac, root] and connects as the first that works. Account
+# make deploy probes [iac, root] and connects as the first that works. Account
 # names and key paths are non-secret and live in the main.yml next to this file
 # (users.<id>.ssh.public_key / private_key, users.admin.create/name); this file
 # holds only the passwords. Account passwords are hashed on the host with a

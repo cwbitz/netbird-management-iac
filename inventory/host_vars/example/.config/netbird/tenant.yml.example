@@ -4,7 +4,7 @@
 # playbooks/tenant.yml via community.ansible_netbird. `make plan` previews;
 # `make apply` commits. The real file is
 # inventory/host_vars/<hostname>/.config/netbird/tenant.yml (gitignored);
-# `make host-init` copies this template comment-free.
+# `make prep` copies this template comment-free.
 #
 # The defaults below manage no resources and keep the account's default
 # settings; fill them in to manage state. Dropping a settings key leaves its

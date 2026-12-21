@@ -2,7 +2,7 @@
 # ==============================================================================
 # Ansible inventory template (inventory/hosts.yml.example)
 # ==============================================================================
-# `make host-init HOST=<name> HOST_IP=<addr> [HOST_PORT=<port>]` scaffolds this
+# `make prep HOST=<name> IP=<addr>` scaffolds this
 # file and the matching host_vars entry (default host `netbird-1`, placeholder
 # address). Topology only: ansible_host/ansible_port per host; baseline variables
 # in inventory/group_vars/all/main.yml and per-host settings in
