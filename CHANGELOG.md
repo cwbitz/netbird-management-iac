@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.2.1](https://github.com/cwbitz/netbird-management-iac/compare/v6.2.0...v6.2.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **cleanup:** probe the Docker daemon before removing resources ([#10](https://github.com/cwbitz/netbird-management-iac/issues/10)) ([757fe10](https://github.com/cwbitz/netbird-management-iac/commit/757fe10c63c936761ec73e01d43bd5c3245adf80))
+* **firewall:** propagate firewall tags to cleanup and verify tasks ([#9](https://github.com/cwbitz/netbird-management-iac/issues/9)) ([0ce8f8a](https://github.com/cwbitz/netbird-management-iac/commit/0ce8f8a614ff4c008436c33723ff90d36718f27b))
+
 ## [6.2.0](https://github.com/cwbitz/netbird-management-iac/compare/v6.1.0...v6.2.0) (2026-12-21)
 
 
