@@ -143,28 +143,25 @@
         mode: "0600"
 
     - name: "Tenant | Apply the config-as-code desired state"
-      ansible.builtin.include_role:
-        name: community.ansible_netbird.configure
-      vars:
-        commit: "{{ tenant_commit }}"
-        strict: "{{ tenant_strict | default(false, true) | bool }}"
+      block:
+        - name: "Tenant | Apply the config-as-code desired state"
+          ansible.builtin.include_role:
+            name: community.ansible_netbird.configure
+          vars:
+            commit: "{{ tenant_commit }}"
+            strict: "{{ tenant_strict | default(false, true) | bool }}"
+      rescue:
+        - name: "Tenant | Persist created setup key values after a failed apply"
+          ansible.builtin.include_tasks: tasks/tenant_persist_setup_keys.yml
+        - name: "Tenant | Fail after persisting the created setup key values"
+          ansible.builtin.fail:
+            msg: >-
+              NetBird tenant apply failed. Any setup keys created before the
+              failure had their one-time secrets persisted to the vault; fix the
+              reported error and re-run (the apply is idempotent).
 
     - name: "Tenant | Persist newly created setup key values in the vault"
-      ansible.builtin.include_role:
-        name: helpers
-        tasks_from: store_secret
-      vars:
-        secret_store_file: "vault.yml"
-        secret_store_var: "vault_{{ key_result.item.name | regex_replace('[^A-Za-z0-9_]', '_') }}"
-        secret_store_value: "{{ key_result.setup_key.key }}"
-      loop: "{{ (netbird_setup_key_results | default({'results': []})).results }}"
-      loop_control:
-        loop_var: key_result
-        label: "{{ key_result.item.name }}"
-      when:
-        - tenant_commit | bool
-        - key_result.changed | default(false)
-        - (key_result.setup_key.key | default('', true)) | length > 0
+      ansible.builtin.include_tasks: tasks/tenant_persist_setup_keys.yml
 
     - name: "Tenant | Fetch groups for user auto_groups resolution"
       community.ansible_netbird.netbird_info:
