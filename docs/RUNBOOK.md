@@ -492,6 +492,9 @@ to skip.
       render is idempotent); `make apply` converges and a second apply is
       `changed=0`; an expired token stops with the Dashboard recovery steps; an
       invalid value fails locally before any API call.
+- [ ] A tenant apply that fails after creating setup keys persists their
+      one-time secrets in `vault.yml` before failing; a retry does not need the
+      keys recreated.
 - [ ] `make view` / `make edit`: per-host decrypt, edits stay encrypted
       and sorted, and a save is refused when the vault changed during the edit.
 - [ ] `make prep HOST=<name> IP=<addr>`: comment-free scaffold, encrypted
