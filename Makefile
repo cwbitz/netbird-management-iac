@@ -461,7 +461,7 @@ ROTATE_SECRETS := $(strip $(subst $(comma), ,$(SECRET)) $(ROTATE_POSITIONAL))
 ifneq ($(filter rotate,$(MAKECMDGOALS)),)
 $(foreach secret,$(ROTATE_POSITIONAL),$(eval $(secret):; @:))
 endif
-ROTATE_VAULT_KEYS := vault_crowdsec_blocklist_import_bouncer_key vault_crowdsec_blocklist_import_machine_password vault_crowdsec_webui_machine_password vault_host_admin_password vault_host_iac_password vault_owner_password vault_relay_auth_secret vault_session_cookie_encryption_key vault_service_admin_access_token
+ROTATE_VAULT_KEYS := vault_crowdsec_blocklist_import_bouncer_key vault_crowdsec_blocklist_import_machine_password vault_crowdsec_webui_machine_password vault_user_admin_pam_password vault_user_iac_pam_password vault_owner_password vault_relay_auth_secret vault_session_cookie_encryption_key vault_service_admin_access_token
 ROTATE_APPLY := deploy
 
 .PHONY: rotate
