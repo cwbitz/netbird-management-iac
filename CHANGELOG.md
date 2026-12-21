@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.0.2](https://github.com/cwbitz/netbird-management-iac/compare/v6.0.1...v6.0.2) (2026-12-21)
+
+
+### Miscellaneous Chores
+
+* release 6.0.2 ([ca640d9](https://github.com/cwbitz/netbird-management-iac/commit/ca640d91b3db035c4fe956c819313954610bebef))
+
 ## [6.0.1](https://github.com/cwbitz/netbird-management-iac/compare/v6.0.0...v6.0.1) (2026-12-21)
 
 
