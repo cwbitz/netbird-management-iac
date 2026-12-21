@@ -262,7 +262,13 @@ hostkeys: vault-init
 	while IFS=$$'\t' read -r name host port; do \
 		[ -n "$$name" ] || continue; \
 		echo "host key: $$name ($$host:$$port)"; \
-		if ! keys="$$(ssh-keyscan -T 5 -p "$$port" "$$host" 2>"$$err")" || [ -z "$$keys" ]; then \
+		keys=""; : > "$$err"; \
+		for attempt in 1 2 3 4 5; do \
+			keys="$$(ssh-keyscan -T 5 -p "$$port" "$$host" 2>"$$err" | awk '$$2 ~ /^(ssh|ecdsa)-/')" || true; \
+			[ -n "$$keys" ] && break; \
+			[ "$$attempt" -eq 5 ] || sleep 2; \
+		done; \
+		if [ -z "$$keys" ]; then \
 			detail="$$(awk '!seen[$$0]++ {printf "%s ", $$0}' < "$$err" | sed 's/ *$$//')"; \
 			if [ -n "$$detail" ]; then detail=" ($$detail)"; fi; \
 			echo "ERROR: ssh-keyscan returned no host key for $$host:$$port$$detail; entry left unchanged" >&2; failures=1; continue; \
