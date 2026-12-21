@@ -1,5 +1,26 @@
 # Changelog
 
+## [6.0.0](https://github.com/cwbitz/netbird-management-iac/compare/v5.1.1...v6.0.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **make:** `REBUILD=1` is replaced by `FORCE=1`, and the `REBUILD_PRUNE_SECRETS` and `REBUILD_BACKUP_DIR` make variables are removed.
+
+### Features
+
+* **make:** add rotate command for generated vault secrets ([#84](https://github.com/cwbitz/netbird-management-iac/issues/84)) ([388f77c](https://github.com/cwbitz/netbird-management-iac/commit/388f77c9c01983f242ae04bac9654b185f14d662))
+
+
+### Bug Fixes
+
+* **make:** reject unsupported command-line variables ([#85](https://github.com/cwbitz/netbird-management-iac/issues/85)) ([8058f51](https://github.com/cwbitz/netbird-management-iac/commit/8058f51b6f69070e30475674bb9c74623c35cc35))
+
+
+### Code Refactoring
+
+* **make:** unify rebuild and host-key overrides under FORCE=1 ([#82](https://github.com/cwbitz/netbird-management-iac/issues/82)) ([97f9d4a](https://github.com/cwbitz/netbird-management-iac/commit/97f9d4a9428e25f0b4a6d76326b8cc448d4e1e88))
+
 ## [5.1.1](https://github.com/cwbitz/netbird-management-iac/compare/v5.1.0...v5.1.1) (2026-12-21)
 
 
