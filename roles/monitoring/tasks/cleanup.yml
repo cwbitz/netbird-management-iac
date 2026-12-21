@@ -31,6 +31,22 @@
     - item ~ '.service' in ansible_facts.services
     - ansible_facts.services[item ~ '.service'].status | default('') != 'not-found'
 
+- name: "Monitoring | Stat the Docker socket"
+  ansible.builtin.stat:
+    path: /var/run/docker.sock
+  register: monitoring_docker_socket
+
+- name: "Monitoring | Probe the Docker daemon"
+  ansible.builtin.command:
+    argv:
+      - docker
+      - info
+  register: monitoring_docker_probe
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: monitoring_docker_socket.stat.exists
+
 - name: "Monitoring | Stat the Alloy compose file"
   ansible.builtin.stat:
     path: "{{ monitoring_dir }}/docker-compose.yml"
@@ -44,11 +60,7 @@
   when:
     - monitoring_alloy_teardown | bool
     - monitoring_alloy_compose_file.stat.exists
-
-- name: "Monitoring | Stat the Docker socket"
-  ansible.builtin.stat:
-    path: /var/run/docker.sock
-  register: monitoring_docker_socket
+    - monitoring_docker_probe.rc | default(1) == 0
 
 - name: "Monitoring | Remove the CrowdSec blocklist importer when disabled"
   community.docker.docker_container:
@@ -56,4 +68,4 @@
     state: absent
   when:
     - monitoring_blocklist_importer_teardown | bool
-    - monitoring_docker_socket.stat.exists
+    - monitoring_docker_probe.rc | default(1) == 0

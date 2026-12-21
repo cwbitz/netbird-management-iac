@@ -36,7 +36,8 @@
   (no standalone playbook). `netbird_peer_setup_key` decides the peer's group.
   When monitoring is disabled, `monitoring.yml` runs the role's `cleanup.yml`
   (`tasks_from: cleanup`) to remove the agent compose stack, or a leftover
-  `netbird` container, while keeping the rendered compose file.
+  `netbird` container, while keeping the rendered compose file; a missing or
+  unreachable Docker daemon skips those Docker tasks without failing.
 - `roles/monitoring/` — optional, opt-in (`make monitoring`): apt-installs
   `prometheus-node-exporter` + `crowdsec` + `crowdsec-firewall-bouncer` on a
   Debian-family host and includes the `agent` role. The play sets
@@ -45,7 +46,8 @@
   role's `cleanup.yml` and the agent's `cleanup.yml`), which stop and disable
   the monitoring units, remove the Alloy containers (the compose project in
   `/opt/monitoring`), the CrowdSec blocklist importer container and the overlay
-  agent stack, and keep the packages and rendered files; with
+  agent stack, and keep the packages and rendered files; Docker-dependent
+  removals are skipped when the daemon is unreachable; with
   any component enabled the full role runs and also converges every component
   toggle set to `false` off (see [RUNBOOK §5](../RUNBOOK.md)).
 - `roles/helpers/` — a real role (no `tasks/main.yml`), always invoked via

@@ -528,6 +528,9 @@ to skip.
 - [ ] Disable every monitoring component: the overlay agent stack is removed as
       well, its rendered compose file is kept, and a re-run changes nothing;
       re-enabling deploys the agent again.
+- [ ] With Docker stopped (stale `/var/run/docker.sock`), disabling monitoring
+      skips the Docker-dependent cleanup tasks without failing; the resources
+      and rendered files are left untouched.
 - [ ] A component whose package was never installed is skipped, not failed.
 - [ ] `GET /api/peers` returns stable `ip`, `dns_label` and `groups`; the three
       setup keys map to the documented groups; embedded DNS resolves a peer name
