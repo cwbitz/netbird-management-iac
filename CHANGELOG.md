@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.1.1](https://github.com/cwbitz/netbird-management-iac/compare/v5.1.0...v5.1.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **make:** retry ssh-keyscan before failing host key verification ([#80](https://github.com/cwbitz/netbird-management-iac/issues/80)) ([6a4b6b2](https://github.com/cwbitz/netbird-management-iac/commit/6a4b6b2102110ecfd3116b524b757f91d794a344))
+
 ## [5.1.0](https://github.com/cwbitz/netbird-management-iac/compare/v5.0.2...v5.1.0) (2026-12-19)
 
 
