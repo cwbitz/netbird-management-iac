@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.2.3](https://github.com/cwbitz/netbird-management-iac/compare/v6.2.2...v6.2.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* **monitoring:** reconcile canonical CrowdSec bouncer registration ([#16](https://github.com/cwbitz/netbird-management-iac/issues/16)) ([8008861](https://github.com/cwbitz/netbird-management-iac/commit/80088617f5f6dec80ab6b3175a42899e58cdfbe1))
+
 ## [6.2.2](https://github.com/cwbitz/netbird-management-iac/compare/v6.2.1...v6.2.2) (2026-12-21)
 
 
