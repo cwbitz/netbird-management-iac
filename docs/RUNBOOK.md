@@ -508,8 +508,11 @@ to skip.
 ### Negative and destructive
 
 - [ ] A plaintext `vault.yml`: the next write re-encrypts it.
-- [ ] Kill the agent and exporter containers: they come back on their own; after a
-      reboot the overlay binds before the exporter starts.
+- [ ] Kill the agent container process (`kill -9` on its host PID, not a manual
+      `docker kill`/`docker stop`, which keep it stopped until `docker start`) and
+      the exporter process (`systemctl kill -s KILL prometheus-node-exporter`):
+      they come back on their own; after a reboot the overlay binds before the
+      exporter starts.
 
 ### Security surface
 
