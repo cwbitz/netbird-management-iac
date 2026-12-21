@@ -449,6 +449,29 @@
     - crowdsec_enabled | bool
     - (overlay_ip | default('', true) | length) > 0
 
+- name: "Monitoring | Select stale CrowdSec firewall bouncer registrations"
+  ansible.builtin.set_fact:
+    monitoring_stale_firewall_bouncers: >-
+      {%- set ns = namespace(names=[]) -%}
+      {%- for bouncer in (monitoring_bouncers.stdout | default('[]', true) | from_json) -%}
+      {%-   if bouncer.type | default('') == 'crowdsec-firewall-bouncer'
+             and not (bouncer.name | default('') == 'cs-firewall-bouncer'
+                      and bouncer.ip_address | default('') == overlay_ip) -%}
+      {%-     set _ = ns.names.append(bouncer.name) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ ns.names }}
+    monitoring_canonical_firewall_bouncer: >-
+      {{ (monitoring_bouncers.stdout | default('[]', true) | from_json)
+         | selectattr('type', 'equalto', 'crowdsec-firewall-bouncer')
+         | selectattr('name', 'equalto', 'cs-firewall-bouncer')
+         | selectattr('ip_address', 'equalto', overlay_ip)
+         | list | length > 0 }}
+  when:
+    - crowdsec_enabled | bool
+    - (overlay_ip | default('', true) | length) > 0
+    - monitoring_bouncers.rc | default(1) == 0
+
 - name: "Monitoring | Remove stale CrowdSec firewall bouncer registrations"
   ansible.builtin.command:
     argv:
@@ -456,17 +479,44 @@
       - bouncers
       - delete
       - "{{ item }}"
-  loop: >-
-    {{ (monitoring_bouncers.stdout | default('[]', true) | from_json)
-       | selectattr('type', 'equalto', 'crowdsec-firewall-bouncer')
-       | rejectattr('ip_address', 'equalto', overlay_ip)
-       | map(attribute='name') | list }}
+  loop: "{{ monitoring_stale_firewall_bouncers | default([]) }}"
   changed_when: true
   when:
     - crowdsec_enabled | bool
     - (overlay_ip | default('', true) | length) > 0
     - monitoring_bouncers.rc | default(1) == 0
     - not ansible_check_mode
+
+- name: "Monitoring | Register the canonical CrowdSec firewall bouncer on the overlay LAPI"
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - >-
+        key=$(awk -F': *' '$1 == "api_key" {print $2; exit}'
+        /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml);
+        cscli bouncers add cs-firewall-bouncer --key "$key" >/dev/null
+  register: monitoring_bouncer_register
+  changed_when: true
+  no_log: true
+  when:
+    - crowdsec_enabled | bool
+    - (overlay_ip | default('', true) | length) > 0
+    - monitoring_bouncers.rc | default(1) == 0
+    - monitoring_bouncer_config.stat.exists | default(false)
+    - not (monitoring_canonical_firewall_bouncer | default(false) | bool)
+    - not ansible_check_mode
+
+- name: "Monitoring | Restart the CrowdSec firewall bouncer after registration cleanup"
+  ansible.builtin.systemd_service:
+    name: "{{ svc_crowdsec_firewall_bouncer }}"
+    state: restarted
+  when:
+    - crowdsec_enabled | bool
+    - (overlay_ip | default('', true) | length) > 0
+    - not ansible_check_mode
+    - (monitoring_stale_firewall_bouncers | default([]) | length) > 0
+      or (monitoring_bouncer_register.changed | default(false))
 
 - name: "Monitoring | Converge the CrowdSec web UI machine"
   ansible.builtin.include_tasks: crowdsec_web_ui_machine.yml
