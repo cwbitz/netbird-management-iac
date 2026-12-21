@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.2.0](https://github.com/cwbitz/netbird-management-iac/compare/v6.1.0...v6.2.0) (2026-12-21)
+
+
+### Features
+
+* **agent:** converge the disabled overlay agent off ([#7](https://github.com/cwbitz/netbird-management-iac/issues/7)) ([eb3796a](https://github.com/cwbitz/netbird-management-iac/commit/eb3796aa45afbb7bb92693803ea9b4b355f14da0))
+* **firewall:** converge the disabled base firewall off ([#6](https://github.com/cwbitz/netbird-management-iac/issues/6)) ([99504a6](https://github.com/cwbitz/netbird-management-iac/commit/99504a6b573794b658beb2423dcb296338824fa4))
+
 ## [6.1.0](https://github.com/cwbitz/netbird-management-iac/compare/v6.0.2...v6.1.0) (2026-12-21)
 
 
