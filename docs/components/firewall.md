@@ -87,13 +87,22 @@ the Ansible-managed oneshot unit `firewall.service`. It never enables
 Debian's `nftables.service` (whose stock config does `flush ruleset`, which would
 race with Docker/CrowdSec/NetBird at boot).
 
-```bash
-# Revert to no base firewall on the host:
-ssh <host> 'systemctl disable --now firewall && nft delete table inet basefw'
-```
+Set `firewall.enabled: false` in the host's `main.yml` and run `make deploy`
+(or `make deploy TAGS=firewall`) to converge the firewall off. `site.yml`
+includes the role's cleanup tasks (`tasks_from: cleanup`) while the firewall is
+disabled: they stop and disable `firewall.service`, drop the loaded `inet basefw`
+table, remove the unit and rendered ruleset, and reload systemd. The packages
+and `/etc/nftables.d` stay, so re-enabling renders and loads the ruleset again.
+A host where the firewall was never enabled is left unchanged.
 
-Then set `firewall.enabled: false` in the host's `main.yml` so a later deploy
-does not re-apply it.
+If SSH is already affected and `make deploy` cannot reach the host, recover from
+the provider console:
+
+```bash
+# Emergency rollback to no base firewall on the host:
+systemctl disable --now firewall && nft delete table inet basefw
+# Then set firewall.enabled: false in the host's main.yml and re-run make deploy.
+```
 
 ## See also
 

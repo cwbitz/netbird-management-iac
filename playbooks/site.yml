@@ -76,6 +76,13 @@
     - role: sshd
       tags: [sshd]
   tasks:
+    - name: "Firewall | Converge the disabled firewall off"
+      tags: [firewall]
+      ansible.builtin.include_role:
+        name: firewall
+        tasks_from: cleanup
+      when: not (firewall_enabled | default(false) | bool)
+
     - name: "Firewall | Verify the public contract from the control node"
       tags: [firewall]
       ansible.builtin.include_role:
