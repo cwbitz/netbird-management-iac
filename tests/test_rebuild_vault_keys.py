@@ -36,7 +36,7 @@ def test_flow_style_setup_keys(run_python, write_file):
         """---
 netbird_setup_keys:
   - { name: "admin_setup_key", key_type: "reusable" }
-  - { name: "docker_host_setup_key", key_type: "reusable" }
+  - { name: "router_setup_key", key_type: "reusable" }
 """,
     )
 
@@ -46,7 +46,7 @@ netbird_setup_keys:
     assert result.stdout.splitlines() == [
         SERVICE_PAT,
         "vault_admin_setup_key",
-        "vault_docker_host_setup_key",
+        "vault_router_setup_key",
     ]
 
 
