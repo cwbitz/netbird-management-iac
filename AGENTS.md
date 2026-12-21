@@ -95,7 +95,7 @@ this project's vars/vault. Rules:
   no longer exist on the new server. Because a present non-empty value is
   preserved, a stale token would survive and every tenant run would fail with
   "token rejected". The first run on the rebuilt host is
-  `make deploy REBUILD=1`: it accepts the new SSH host key (printing its
+  `make deploy FORCE=1`: it accepts the new SSH host key (printing its
   fingerprint), drops the cached facts and the generated tenant render, and
   prunes the declared host-returned keys from the host's vault — the service PAT
   plus one `vault_<setup-key-name>` per `netbird_setup_keys` entry. The vault is
@@ -227,7 +227,7 @@ this project's vars/vault. Rules:
   (`roles/sshd`, see `docs/components/sshd-hardening.md`, applied on every
   `site.yml` run with `sshd.password_authentication` /
   `sshd.kbd_interactive_authentication` / `sshd.permit_root_login`) —
-  `make deploy TAGS=firewall` / `TAGS=sshd` targets one of them. `REBUILD=1` is
+  `make deploy TAGS=firewall` / `TAGS=sshd` targets one of them. `FORCE=1` is
   the rebuilt-host one-shot: `deploy` and `dry-run` then accept a changed SSH
   host key (`hostkeys`), drop `.cache/facts` and
   `.cache/tenant_config`, and keep every other behaviour unchanged.

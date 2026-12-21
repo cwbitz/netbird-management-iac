@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Remove a declared list of host-returned secrets from an encrypted vault.
 
-`REBUILD=1` means the host was recreated, so secrets the previous host returned
+`FORCE=1` means the host was recreated, so secrets the previous host returned
 (a service PAT, setup keys, API tokens) no longer exist there. The vault writers
 preserve existing non-empty values, so a stale value would survive forever and
 every later run would fail with it. This helper performs the explicit, opt-in

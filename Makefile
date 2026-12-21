@@ -10,6 +10,8 @@ INVENTORY_HOSTS = ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c 'i
 TAGS ?=
 TAGS_ARG = $(if $(TAGS),--tags $(TAGS),)
 HOST ?=
+FORCE ?=
+FORCE_PRUNE := $(if $(filter dry-run,$(MAKECMDGOALS)),0,1)
 
 comma := ,
 HOST_LITERAL_BAD = $(strip $(findstring *,$(HOST))$(findstring ?,$(HOST))$(findstring [,$(HOST))$(findstring ],$(HOST))$(findstring !,$(HOST))$(findstring :,$(HOST)))
@@ -27,9 +29,6 @@ IP ?=
 PORT ?=
 
 $(foreach v,HOST IP PORT,$(if $(filter environment,$(origin $(v))),$(warning $(v) is inherited from the environment; pass $(v)=... explicitly if unintended)))
-REBUILD ?=
-REBUILD_PRUNE_SECRETS ?= 1
-REBUILD_BACKUP_DIR ?= backup/vaults
 
 export ANSIBLE_VAULT_PASSWORD_FILE := $(HOME)/.config/projects/netbird-management-iac/ansible_vault_password
 VAULT_PYTHON := $(shell $(CURDIR)/scripts/ansible-python.sh)
@@ -216,25 +215,25 @@ prep: vault-init ## Scaffold a host: inventory entry and host_vars pair; HOST=<h
 
 .PHONY: rebuild-reset
 rebuild-reset: vault-init
-	@set -e; if [ -n "$(REBUILD)" ]; then \
-		echo "REBUILD=1: a changed host key will be accepted, cached facts and generated tenant state are dropped"; \
+	@set -e; if [ -n "$(FORCE)" ]; then \
+		echo "FORCE=1: a changed host key will be accepted, cached facts and generated tenant state are dropped"; \
 		rm -rf .cache/facts .cache/tenant_config; \
-		if [ "$(REBUILD_PRUNE_SECRETS)" != "1" ]; then \
+		if [ "$(FORCE_PRUNE)" != "1" ]; then \
 			echo "           leaving host-returned vault secrets untouched"; \
 		else \
 			hosts="$(DEPLOY_LIST)"; \
 			set -- $$hosts; \
 			if [ "$$#" -ne 1 ]; then \
 				if [ "$$#" -eq 0 ]; then \
-					echo "ERROR: REBUILD=1 could not resolve a deployable host from $(INV) (every host is is_test_host: true or the inventory is empty); pass HOST=<name>." >&2; \
+					echo "ERROR: FORCE=1 could not resolve a deployable host from $(INV) (every host is is_test_host: true or the inventory is empty); pass HOST=<name>." >&2; \
 				else \
-					echo "ERROR: REBUILD=1 requires a single HOST=<name> to prune host-returned vault secrets (the selection has $$# hosts)." >&2; \
+					echo "ERROR: FORCE=1 requires a single HOST=<name> to prune host-returned vault secrets (the selection has $$# hosts)." >&2; \
 				fi; \
 				exit 1; \
 			fi; \
 			host="$$1"; \
 			if ! $(INVENTORY_HOSTS) | grep -qx "$$host"; then \
-				echo "ERROR: REBUILD=1 HOST=$$host is not in $(INV)." >&2; exit 1; \
+				echo "ERROR: FORCE=1 HOST=$$host is not in $(INV)." >&2; exit 1; \
 			fi; \
 			vault="$(INVENTORY_DIR)/host_vars/$$host/vault.yml"; \
 			tenant="$(INVENTORY_DIR)/host_vars/$$host/.config/netbird/tenant.yml"; \
@@ -242,7 +241,7 @@ rebuild-reset: vault-init
 				keysfile="$$(mktemp)"; trap 'rm -f "$$keysfile"' EXIT; \
 				python3 $(CURDIR)/scripts/rebuild_vault_keys.py "$$tenant" > "$$keysfile"; \
 				$(VAULT_PYTHON) $(CURDIR)/scripts/prune_rebuild_secrets.py "$$vault" \
-					--backup-dir "$(REBUILD_BACKUP_DIR)/$$host" --keys-file "$$keysfile"; \
+					--backup-dir "backup/vaults/$$host" --keys-file "$$keysfile"; \
 			else \
 				echo "           no vault at $$vault; nothing to prune"; \
 			fi; \
@@ -279,8 +278,8 @@ hostkeys: vault-init
 	printf '%s\n' "$$keys" | awk '{print $$2" "$$3}' > "$$pub"; \
 	ssh-keygen -lf "$$pub" 2>/dev/null | sed 's/^/  fingerprint: /' >&2 || true; \
 		if [ -n "$$old" ] && [ -n "$$(comm -23 <(printf '%s\n' "$$old") <(printf '%s\n' "$$new"))" ]; then \
-			if [ "$(FORCE)" != "1" ] && [ "$(REBUILD)" != "1" ]; then \
-				echo "ERROR: host key changed for $$key; verify the fingerprint, then re-run with FORCE=1 (or REBUILD=1 after a host rebuild)" >&2; failures=1; continue; \
+			if [ "$(FORCE)" != "1" ]; then \
+				echo "ERROR: host key changed for $$key; verify the fingerprint, then re-run with FORCE=1" >&2; failures=1; continue; \
 			fi; \
 			echo "  changed: replacing the recorded key" >&2; \
 		fi; \
@@ -375,13 +374,12 @@ lint: vault-init validate-knobs
 RETRY_RUN          ?= $(CURDIR)/scripts/retry-transient.sh
 
 .PHONY: dry-run
-dry-run: REBUILD_PRUNE_SECRETS := 0
-dry-run: vault-init rebuild-reset validate-knobs agent-fallback ## Preview the deploy with --check --diff; HOST=<hosts>, REBUILD=1 after a rebuild; skips is_test_host: true hosts unless HOST is given
+dry-run: vault-init rebuild-reset validate-knobs agent-fallback ## Preview the deploy with --check --diff; HOST=<hosts>, FORCE=1 after a rebuild; skips is_test_host: true hosts unless HOST is given
 	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every host is is_test_host: true; pass HOST=<name> to target a test host deliberately." >&2; exit 1; }
 	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) $(PLAYBOOK) $(DEPLOY_ARG) --check --diff $(TAGS_ARG)
 
 .PHONY: deploy
-deploy: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Bootstrap the hosts, deploy the server, apply the tenant state, then converge monitoring; HOST=<hosts>, TAGS=<tags> limits it to the server, REBUILD=1 after a rebuild; skips is_test_host: true hosts unless HOST is given
+deploy: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Bootstrap the hosts, deploy the server, apply the tenant state, then converge monitoring; HOST=<hosts>, TAGS=<tags> limits it to the server, FORCE=1 after a rebuild; skips is_test_host: true hosts unless HOST is given
 	@set -e; \
 	hosts="$(DEPLOY_LIST)"; \
 	if [ -z "$$hosts" ]; then \
@@ -417,7 +415,7 @@ update: ## Update pinned NetBird stack images to latest stable releases, back up
 	$(MAKE) --no-print-directory HOST='$(HOST)' vault-init hostkeys validate-knobs agent-fallback; \
 	echo "==> Saving a pre-update backup on the target host(s)..."; \
 	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/backup.yml $(DEPLOY_ARG); \
-	$(MAKE) --no-print-directory deploy HOST='$(HOST)' TAGS='$(TAGS)' REBUILD='$(REBUILD)'
+	$(MAKE) --no-print-directory deploy HOST='$(HOST)' TAGS='$(TAGS)' FORCE='$(FORCE)'
 
 .PHONY: plan
 plan: vault-init agent-fallback ## Tenant config-as-code: read-only diff (safe)

@@ -82,7 +82,7 @@ GeoLite2 DBs from `pkgs.netbird.io`. If the readiness wait times out, re-run
   set `vault_service_admin_access_token` in `vault.yml`.
 - PATs expire (max 365 days). When a tenant run reports the token rejected,
   recreate it in the Dashboard and update the vault.
-- **Host reinstalled/reimaged**: `make deploy REBUILD=1` prunes the declared
+- **Host reinstalled/reimaged**: `make deploy FORCE=1` prunes the declared
   host-returned secrets from the target host's `vault.yml` automatically — the
   `admin` service-user PAT plus one `vault_<setup-key-name>` per
   `netbird_setup_keys` entry — after backing the vault up under
@@ -398,7 +398,7 @@ distro sources, restore the backups, remove that file and clear `mirrors.apt`.
 | node-exporter panels show "No data" although the target is up | The push cadence is too slow for the dashboards' 60s `rate()` windows: keep `monitoring.alloy.scrape_interval` at 15s (30s works, 60s yields a single sample per window). Check with `count_over_time(node_load1{instance="<host>"}[5m])` (≈20 points at 15s) and re-run `make deploy TAGS=monitoring`. |
 | `verify_push` fails: Alloy acknowledged no sample | The receiver rejected or never answered the write. Check `docker logs alloy`, then POST `<prometheus_remote_write_url>/api/v1/write` and `<loki_push_url>/loki/api/v1/push` from the host: both must return 2xx. The knobs take base URLs; the role appends the path. On a test host with no central stack set `monitoring.alloy.verify_receiver.mode: ack` (leave both URL knobs empty) and the role runs the acknowledging receiver itself. |
 | Tenant run: token rejected | PAT expired — recreate it for the `admin` service user and update the vault (§2). |
-| Host reinstalled / reimaged | Two things: delete the stale host-returned keys from `vault.yml` (§2), then deploy with `make deploy REBUILD=1` so the new SSH host key is re-pinned and the cached facts / generated tenant render are dropped. |
+| Host reinstalled / reimaged | Two things: delete the stale host-returned keys from `vault.yml` (§2), then deploy with `make deploy FORCE=1` so the new SSH host key is re-pinned and the cached facts / generated tenant render are dropped. |
 | A vault file is unreadable | It must be ansible-vault encrypted; the helpers re-encrypt a plaintext file on the next run. |
 | SSH refuses the private key (`UNPROTECTED PRIVATE KEY FILE`, `are too open`) | The shared `scripts/run-with-ssh-agent.sh` starts the pinned Keychain agent, loads the configured keys and retries once automatically. If it still fails, check the `users.<id>.ssh.private_key` paths in the host's `main.yml` and run `make agent-load`. |
 

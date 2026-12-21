@@ -4,7 +4,7 @@
 The tenant state names the setup keys; the API returns each key's secret only at
 creation time, and the tenant play stores it as ``vault_<name>`` with every
 non-alphanumeric character replaced by ``_``. This helper derives exactly those
-vault keys (plus the fixed ``admin`` service-user PAT) so ``REBUILD=1`` can prune
+vault keys (plus the fixed ``admin`` service-user PAT) so ``FORCE=1`` can prune
 the values the previous server owned without touching anything else.
 
 Usage: rebuild_vault_keys.py [tenant.yml]
