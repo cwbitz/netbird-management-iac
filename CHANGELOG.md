@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.1.0](https://github.com/cwbitz/netbird-management-iac/compare/v6.0.2...v6.1.0) (2026-12-21)
+
+
+### Features
+
+* **agent:** add cleanup tasks for the overlay agent ([#3](https://github.com/cwbitz/netbird-management-iac/issues/3)) ([4df9e44](https://github.com/cwbitz/netbird-management-iac/commit/4df9e4442a417d7c68e59fee51172fb9f107cb34))
+* **firewall:** add cleanup tasks for the base firewall ([#4](https://github.com/cwbitz/netbird-management-iac/issues/4)) ([969059e](https://github.com/cwbitz/netbird-management-iac/commit/969059e8b0461fd7306793c25176edfe5691e7a8))
+
 ## [6.0.2](https://github.com/cwbitz/netbird-management-iac/compare/v6.0.1...v6.0.2) (2026-12-21)
 
 
