@@ -534,6 +534,9 @@ to skip.
 - [ ] With Docker stopped (stale `/var/run/docker.sock`), disabling monitoring
       skips the Docker-dependent cleanup tasks without failing; the resources
       and rendered files are left untouched.
+- [ ] Old CrowdSec firewall-bouncer registrations from another API address are
+      pruned when monitoring converges; the overlay bouncer and importer entries
+      remain.
 - [ ] A component whose package was never installed is skipped, not failed.
 - [ ] `GET /api/peers` returns stable `ip`, `dns_label` and `groups`; the three
       setup keys map to the documented groups; embedded DNS resolves a peer name
