@@ -227,7 +227,8 @@ this project's vars/vault. Rules:
   `hostkeys`, then stays inside that selection. Tags:
   `netbird`, `netbird_preflight`, `netbird_config`, `netbird_deploy`,
   `netbird_owner`. Host security roles live in the same playbook with their own
-  tags: `firewall` (default-deny inbound base firewall, see
+  tags: `users` (accounts/keys/sudoers), `firewall` (default-deny inbound base
+  firewall, see
   `docs/components/firewall.md`, opt-in via `firewall.enabled`) and `sshd`
   (`roles/sshd`, see `docs/components/sshd-hardening.md`, applied on every
   `site.yml` run with `sshd.password_authentication` /
@@ -348,8 +349,9 @@ this project's vars/vault. Rules:
   `make deploy` probes [iac, root] and uses the first that works; when it is not
   `iac` it creates `iac`. Every explicitly set `users.<id>.ssh.public_key` is
   authorized for the matching account (unset ignored, never generated); for
-  `iac` a missing key falls back to a password from
-  `vault_user_iac_pam_password` (generated when empty). The optional human `admin`
+  `iac`, both `users.iac.ssh.public_key` and `users.iac.ssh.private_key` paths are
+  required by role preflight (the generated `vault_user_iac_pam_password` is
+  still applied as its PAM password). The optional human `admin`
   account is created only when `users.admin.create` is set and always gets a
   password (generated into `vault_user_admin_pam_password` when empty) plus any
   configured key. Passwords are hashed with a per-account random salt and applied
@@ -387,10 +389,9 @@ Shared by the `*-iac` repos; keep this chain statically resolvable so
   it never creates a play target.
 - **The probe must verify escalation, not just login.** An identity other than
   `root` is usable only when it can actually become root: proven with
-  `sudo -n true` for the NOPASSWD `iac` account, while a password-sudo identity
-  (`admin`) is proven with `sudo -S` before it is chosen. A
-  half-provisioned account (login OK, sudoers not yet written) must never be
-  chosen, or the bootstrap can no longer repair that host.
+  `sudo -n true` for the NOPASSWD `iac` account. The probe tries only
+  `iac` then `root`; a half-provisioned account (login OK, sudoers not yet
+  written) must never be chosen, or the bootstrap can no longer repair that host.
 
 ## Testing and verification
 
