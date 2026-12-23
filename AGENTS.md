@@ -203,6 +203,9 @@ this project's vars/vault. Rules:
   a complete, value-accurate mirror of every operator knob. The privacy check
   rejects tracked local-only trees, credential files and real addresses or host
   names; CI additionally scans the full history with `gitleaks`.
+- `make rotate [SECRET...] HOST=<host>` — rotate project-generated vault secrets
+  (`ROTATE_VAULT_KEYS`), backing up the vault under `backup/vaults/<host>/` and
+  deploying afterward; positional/`SECRET=` names limit the rotated keys.
 - `make update` — compare the pinned management images (`server_version`,
   `dashboard_version`, `traefik_version` in `roles/management/vars/main.yml`)
   with Docker Hub's latest stable tags, print the consequences and require
