@@ -62,7 +62,7 @@ Host monitoring/security is the separate `make monitoring` target.
 Verify:
 
 ```bash
-ansible -i inventory/hosts.yml netbird -m ansible.builtin.ping
+ansible -i inventory/hosts.yml management -m ansible.builtin.ping
 curl -fsS https://<domain>/oauth2/.well-known/openid-configuration >/dev/null && echo ok
 ssh <host> 'cd /opt/netbird && docker compose ps'
 ```
