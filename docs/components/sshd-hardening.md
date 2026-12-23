@@ -83,7 +83,7 @@ Unknown keys under `sshd` are rejected by `make lint` / `validate_knobs`.
 `iac` (public key) is the default SSH identity; with
 `sshd.permit_root_login: prohibit-password` root's key is a valid identity too,
 while `no` leaves root the provider console and `sudo` only. The optional human
-`admin` account (`users.admin.create` / `users.admin.name`) is created by the
+`admin` account (`users.admin.username` / `users.admin.username`) is created by the
 users role; its SSH key follows `users.admin.ssh.public_key`.
 
 ## Recovery and rollback

@@ -48,7 +48,7 @@ v2, generates missing secrets into the encrypted `vault.yml`, renders
 (`/opt/netbird`), starts the stack, waits for TLS, then optionally creates the
 first owner. The host init (`playbooks/bootstrap.yml`) runs first inside every
 `make deploy`. Exact bootstrap rules (key vs. generated password,
-`users.admin.create`): `AGENTS.md`.
+`users.admin.username`): `AGENTS.md`.
 
 `make lint` (syntax check + `ansible-lint`) is an internal CI check; it is hidden
 from `make help`, but developers can still run it locally.
@@ -301,7 +301,7 @@ sshd:
   as the chosen identity (`iac`, or root when allowed) and rolls itself back on
   any failed verification. Set `password_authentication: true` to keep password
   login. The human `admin` account uses its password for the **console** only —
-  give it a key via `users.admin.ssh.public_key` (`users.admin.create: true`) to
+  give it a key via `users.admin.ssh.public_key` (`users.admin.username is set`) to
   keep SSH for it. Details:
   [`components/sshd-hardening.md`](components/sshd-hardening.md).
 - Rollback (or console recovery):
