@@ -206,6 +206,9 @@ this project's vars/vault. Rules:
 - `make rotate [SECRET...] HOST=<host>` — rotate project-generated vault secrets
   (`ROTATE_VAULT_KEYS`), backing up the vault under `backup/vaults/<host>/` and
   deploying afterward; positional/`SECRET=` names limit the rotated keys.
+- `make monitoring` — apply `playbooks/monitoring.yml` (node_exporter, CrowdSec,
+  Alloy and the overlay agent); `monitoring.*` component toggles live under
+  `monitoring` in `host_vars/<host>/main.yml`.
 - `make update` — compare the pinned management images (`server_version`,
   `dashboard_version`, `traefik_version` in `roles/management/vars/main.yml`)
   with Docker Hub's latest stable tags, print the consequences and require
