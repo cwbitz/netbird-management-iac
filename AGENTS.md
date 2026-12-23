@@ -470,9 +470,11 @@ Two layers, and only one of them is executable:
   managed; devices re-enroll with setup keys), local-user **passwords** (returned
   once at creation), setup-key/PAT **secret values** (returned once), IdP client
   secrets (store in vault), and **audit/events** (read-only).
-- **Out of scope (here)**: the client agent (owned by `docker-stack-iac`) and the
-  NetBird Proxy / Agent Network quickstart components, plus external
-  reverse-proxy modes beyond `server.trusted_peers`.
+- **Out of scope (here)**: the general client fleet (owned by
+  `docker-stack-iac`) and the NetBird Proxy / Agent Network quickstart
+  components, plus external reverse-proxy modes beyond `server.trusted_peers`.
+  This project's single `roles/agent` only joins the server host itself as a
+  monitoring peer; it does not manage the client fleet.
 
 ## Detailed documentation
 

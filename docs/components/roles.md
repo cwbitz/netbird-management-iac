@@ -6,9 +6,10 @@
   `management` and `sshd` roles.
 - `playbooks/tenant.yml` — tenant config-as-code on `localhost` against the server
   API (see [tenant-config.md](tenant-config.md)).
-- `playbooks/bootstrap.yml` — optional, opt-in host tuning (APT/Docker mirrors,
-  Docker install, SSH service account); run by `make deploy` before `site.yml`,
-  never part of `site.yml` itself.
+- `playbooks/bootstrap.yml` — mandatory first-deploy host setup run by
+  `make deploy` before `site.yml` (creates the `iac` account/key, installs
+  Docker Engine + Compose when missing, and applies opt-in APT/Docker mirror
+  tuning); never part of `site.yml` itself.
 - `playbooks/monitoring.yml` — optional host monitoring + host security.
 - `playbooks/backup.yml` — pre-update backup run by `make update`: stops the
   stack, copies the rendered configuration and the `/var/lib/netbird` data into
@@ -52,8 +53,9 @@
   toggle set to `false` off (see [RUNBOOK §5](../RUNBOOK.md)).
 - `roles/helpers/` — a real role (no `tasks/main.yml`), always invoked via
   `include_role` + `tasks_from`: `control_node_prereqs.yml`, `install_docker.yml`,
-  `apt_lock_timeout.yml`, `apt_cache.yml`, `read_vault.yml` / `write_vault.yml`,
-  and `dispatch_secrets.yml` / `generate_secrets.yml` / `store_secret.yml`.
+  `load_agent_keys.yml`, `apt_lock_timeout.yml`, `apt_cache.yml`,
+  `read_vault.yml` / `write_vault.yml`, and `dispatch_secrets.yml` /
+  `generate_secrets.yml` / `store_secret.yml`.
 
 ## Supported platform
 
@@ -70,17 +72,21 @@ hit is cleared and re-downloaded.
 
 ## Image version baseline
 
-Every tag is a role-default var carrying a
+Every image pin lives in role `vars/main.yml` (not `defaults/`) and carries a
 `# renovate: datasource=docker depName=<image>` annotation so Renovate keeps it
 current (see `renovate.json`).
 
 | Component | Registry | Version var |
 |---|---|---|
-| netbird-server | dockerhub | `server_version` |
-| netbird-dashboard | dockerhub | `dashboard_version` |
-| traefik | dockerhub | `traefik_version` |
-| netbird-agent | ghcr.io | `netbird_agent_version` |
-| alloy | dockerhub | `alloy_version` |
+| netbird-server | dockerhub | `server_version` (`roles/management/vars/main.yml`) |
+| netbird-dashboard | dockerhub | `dashboard_version` (`roles/management/vars/main.yml`) |
+| traefik | dockerhub | `traefik_version` (`roles/management/vars/main.yml`) |
+| netbird-agent | ghcr.io | `netbird_agent_version` (`roles/agent/vars/main.yml`) |
+| alloy | dockerhub | `alloy_version` (`roles/monitoring/vars/main.yml`) |
+| alloy verify receiver | dockerhub (nginx) | `alloy_verify_receiver_version` (`roles/monitoring/vars/main.yml`) |
+| CrowdSec | packagecloud Debian repo | `crowdsec_version` (`roles/monitoring/vars/main.yml`) |
+| CrowdSec bouncer | Debian package | `crowdsec_firewall_bouncer_version` (`roles/monitoring/vars/main.yml`) |
+| CrowdSec blocklist importer | ghcr.io | `crowdsec_blocklist_import_version` (`roles/monitoring/vars/main.yml`) |
 
 `make update` compares the management pins (`server_version`,
 `dashboard_version`, `traefik_version`) against the latest stable Docker Hub
