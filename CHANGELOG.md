@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.0.1](https://github.com/cwbitz/netbird-management-iac/compare/v7.0.0...v7.0.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **bootstrap:** read admin username in public key specs ([#31](https://github.com/cwbitz/netbird-management-iac/issues/31)) ([847abe9](https://github.com/cwbitz/netbird-management-iac/commit/847abe9b5434d4901299e134eaab07a588c437b4))
+
 ## [7.0.0](https://github.com/cwbitz/netbird-management-iac/compare/v6.2.4...v7.0.0) (2026-12-23)
 
 
