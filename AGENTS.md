@@ -66,7 +66,7 @@ this project's vars/vault. Rules:
   when the user leaves them empty and passes TO the host
   (`vault_datastore_encryption_key`, `vault_session_cookie_encryption_key`,
   `vault_relay_auth_secret`, `vault_owner_password`, `vault_user_iac_pam_password`,
-  `vault_user_admin_pam_password` (only when `users.admin.create` is true)), and the
+  `vault_user_admin_pam_password` (only when `users.admin.username` is true)), and the
   secrets the host returns (see below). Every non-secret value — the ACME
   contact email (`server.acme_email`), the first owner (the `netbird_users` entry with
   `role: owner`), hostnames, URLs, paths and toggles — lives in the `main.yml`
@@ -194,7 +194,7 @@ this project's vars/vault. Rules:
   ensures Docker Engine + Compose v2 (installing Docker CE when missing), sets
   APT/Docker mirrors for region-restricted hosts, and probes [iac, root] to
   create the `iac` automation account plus the `admin` account when
-  `users.admin.create` is set. The mirror parts are no-ops unless their vars
+  `users.admin.username` is set. The mirror parts are no-ops unless their vars
   are set.
 - The internal `make lint` (`--syntax-check` + `ansible-lint` +
   `scripts/audit_example_knobs.py`, the host-key and repository-privacy checks,
@@ -355,7 +355,7 @@ this project's vars/vault. Rules:
   `iac`, both `users.iac.ssh.public_key` and `users.iac.ssh.private_key` paths are
   required by role preflight (the generated `vault_user_iac_pam_password` is
   still applied as its PAM password). The optional human `admin`
-  account is created only when `users.admin.create` is set and always gets a
+  account is created only when `users.admin.username` is set and always gets a
   password (generated into `vault_user_admin_pam_password` when empty) plus any
   configured key. Passwords are hashed with a per-account random salt and applied
   with `update_password: on_create`, so re-runs are idempotent and a host-side

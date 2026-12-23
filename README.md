@@ -89,7 +89,7 @@ defaulting to the single management node.
 | Feature | Enable | Procedure |
 |---|---|---|
 | Tenant config-as-code (groups, policies, networks, DNS, setup keys, users, ...) | per-host vars | [Runbook §4](docs/RUNBOOK.md) |
-| Host monitoring & security (node_exporter, CrowdSec, Alloy; per-component `enabled` toggles) | `monitoring.node_exporter.enabled` / `monitoring.crowdsec.enabled` / `monitoring.alloy.enabled` | [Runbook §5](docs/RUNBOOK.md) |
+| Host monitoring & security (node_exporter, CrowdSec, Alloy; per-component `enabled` toggles) | `monitoring.node_exporter.enable` / `monitoring.crowdsec.enable` / `monitoring.alloy.enable` | [Runbook §5](docs/RUNBOOK.md) |
 | Host firewall (default-deny inbound; mesh contract 80/443/tcp, 3478/udp) | `firewall.enable: true` | [Runbook §5b](docs/RUNBOOK.md) |
 | SSH hardening (key-only admin by default; root policy via `sshd.permit_root_login`) | applied by `site.yml` (`sshd.*`) | [Runbook §5b](docs/RUNBOOK.md) |
 | Region-restricted APT / Docker mirrors | `mirrors.apt`, `mirrors.docker_registry` | [Runbook §6](docs/RUNBOOK.md) |
