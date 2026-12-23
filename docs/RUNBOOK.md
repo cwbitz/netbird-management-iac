@@ -19,9 +19,9 @@ contracts, conventions and gotchas.
   put passwords/secret values in the vault (`make edit HOST=<host>`) and tenant
   users/owner in `.config/netbird/tenant.yml`. The connection address/port live
   in the inventory, not the vault.
-- Create the non-root service account (as root, once): `make deploy`,
-  then point the connection at it in `vault.yml`. Deploys refuse root unless
-  `allow_root_login=true`.
+- The bootstrap creates the non-root `iac` service account and its key on the
+  first `make deploy`; subsequent deploys connect as `iac` (unless
+  `allow_root_login=true`).
 - Host security: the base firewall is opt-in per host (the mesh contract stays
   open, see §5b); SSH is managed by `roles/sshd` on every `site.yml` run with
   key-only defaults after `make deploy` has authorized the `iac` key.
@@ -55,8 +55,8 @@ from `make help`, but developers can still run it locally.
 
 Focused tags: `netbird`, `netbird_preflight`, `netbird_config`,
 `netbird_deploy`, `netbird_owner` (`make deploy TAGS=<tag>`), plus the host
-security roles `firewall` and `sshd` (`site.yml` applies `sshd` on every run;
-`firewall` is opt-in and both can be targeted with their tag).
+security roles `firewall`, `users` and `sshd` (`site.yml` applies `sshd` on
+every run; `firewall` is opt-in and all can be targeted with their tag).
 
 Verify:
 

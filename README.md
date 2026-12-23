@@ -108,6 +108,7 @@ roles/agent          # NetBird agent container (overlay join for monitoring)
 roles/monitoring     # optional host security + exporters (+ the agent role)
 roles/firewall       # optional base firewall (nftables; the mesh port contract)
 roles/sshd           # SSH policy drop-in (managed on every deploy)
+roles/users          # identity contract (root/iac/admin accounts, keys, sudoers)
 roles/helpers/       # shared vault-secret provisioning
 docs/RUNBOOK.md      # operations runbook (deploy, rollback)
 docs/IDP.md          # external identity providers (runtime, not managed here)
