@@ -180,7 +180,7 @@ this project's vars/vault. Rules:
   `inventory/hosts.yml` and `inventory/host_vars/<name>/` (including
   `.config/netbird/tenant.yml`) **comment-free** from the
   committed `example/` template, encrypt the scaffolded `vault.yml`, and add the
-  host to the inventory group (`GROUP`, default `management`) with its
+  host to the fixed `management` inventory group with its
   connection address/port (`IP` defaults to the `CHANGE_ME_HOST_IP`
   placeholder the site preflight rejects until replaced; `PORT` is omitted
   when unset). HOST defaults to the single inventory host, and a multi-host
