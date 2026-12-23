@@ -57,6 +57,7 @@ Focused tags: `netbird`, `netbird_preflight`, `netbird_config`,
 `netbird_deploy`, `netbird_owner` (`make deploy TAGS=<tag>`), plus the host
 security roles `firewall`, `users` and `sshd` (`site.yml` applies `sshd` on
 every run; `firewall` is opt-in and all can be targeted with their tag).
+Host monitoring/security is the separate `make monitoring` target.
 
 Verify:
 
@@ -401,7 +402,7 @@ distro sources, restore the backups, remove that file and clear `mirrors.apt`.
 | `make dry-run` fails before gathering facts with `Permission denied` | The host has no `iac` account yet; the first run must be `make deploy` (bootstrap creates the account/key). |
 | `make dry-run` fails with `python3-apt must be installed to use check mode` | The target lacks `python3-apt`; a normal bootstrap run installs it through the `apt` module, or install it directly and re-run. |
 | Readiness times out on first deploy | GeoLite2 download (§1); re-run or pre-seed the DBs. |
-| node-exporter panels show "No data" although the target is up | The push cadence is too slow for the dashboards' 60s `rate()` windows: keep `monitoring.alloy.scrape_interval` at 15s (30s works, 60s yields a single sample per window). Check with `count_over_time(node_load1{instance="<host>"}[5m])` (≈20 points at 15s) and re-run `make deploy TAGS=monitoring`. |
+| node-exporter panels show "No data" although the target is up | The push cadence is too slow for the dashboards' 60s `rate()` windows: keep `monitoring.alloy.scrape_interval` at 15s (30s works, 60s yields a single sample per window). Check with `count_over_time(node_load1{instance="<host>"}[5m])` (≈20 points at 15s) and re-run `make monitoring`. |
 | `verify_push` fails: Alloy acknowledged no sample | The receiver rejected or never answered the write. Check `docker logs alloy`, then POST `<prometheus_remote_write_url>/api/v1/write` and `<loki_push_url>/loki/api/v1/push` from the host: both must return 2xx. The knobs take base URLs; the role appends the path. On a test host with no central stack set `monitoring.alloy.verify_receiver.mode: ack` (leave both URL knobs empty) and the role runs the acknowledging receiver itself. |
 | Tenant run: token rejected | PAT expired — recreate it for the `admin` service user and update the vault (§2). |
 | Host reinstalled / reimaged | Run `make deploy FORCE=1 HOST=<host>`: it verifies/accepts the new SSH host key, backs up `vault.yml`, prunes declared host-returned secrets, and drops cached facts and the generated tenant render. (`FORCE=1` on `dry-run` leaves the vault untouched.) |
@@ -425,6 +426,11 @@ ssh <host> 'cd /opt/netbird && docker compose ps'
   positional/`SECRET=` names to limit the set): the vault is backed up under
   `backup/vaults/<host>/`, the selected generated values are replaced, then
   `make deploy` applies them.
+- Monitoring knobs in `host_vars/<host>/main.yml`: per-component
+  `monitoring.node_exporter.enabled` / `monitoring.crowdsec.enabled` /
+  `monitoring.alloy.enabled`, `monitoring.node_exporter.collectors`,
+  `monitoring.crowdsec.generate_webui_machine_password`, and Alloy journal
+  presets (`monitoring.alloy.journal_presets` / `journal_extras`).
 
 ## 10. Manual verification on a disposable or designated host
 
