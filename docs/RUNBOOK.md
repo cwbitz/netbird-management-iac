@@ -14,9 +14,10 @@ contracts, conventions and gotchas.
 - A host entry: `make prep HOST=<hostname> IP=<address> [PORT=22]`
   — writes the connection address/port into `inventory/hosts.yml`, scaffolds
   `host_vars/<host>/` (comment-free) and encrypts a vault. Then set
-  `server.domain_name` and `server.acme_email` in
-  `inventory/host_vars/<host>/main.yml` and the SSH creds / optional owner in
-  the vault (`make edit HOST=<host>`). The connection address/port live
+  `server.domain_name`, `server.acme_email`, the `users.*.ssh.{public,private}_key`
+  paths and other non-secret values in `inventory/host_vars/<host>/main.yml`;
+  put passwords/secret values in the vault (`make edit HOST=<host>`) and tenant
+  users/owner in `.config/netbird/tenant.yml`. The connection address/port live
   in the inventory, not the vault.
 - Create the non-root service account (as root, once): `make deploy`,
   then point the connection at it in `vault.yml`. Deploys refuse root unless
@@ -403,7 +404,7 @@ distro sources, restore the backups, remove that file and clear `mirrors.apt`.
 | node-exporter panels show "No data" although the target is up | The push cadence is too slow for the dashboards' 60s `rate()` windows: keep `monitoring.alloy.scrape_interval` at 15s (30s works, 60s yields a single sample per window). Check with `count_over_time(node_load1{instance="<host>"}[5m])` (≈20 points at 15s) and re-run `make deploy TAGS=monitoring`. |
 | `verify_push` fails: Alloy acknowledged no sample | The receiver rejected or never answered the write. Check `docker logs alloy`, then POST `<prometheus_remote_write_url>/api/v1/write` and `<loki_push_url>/loki/api/v1/push` from the host: both must return 2xx. The knobs take base URLs; the role appends the path. On a test host with no central stack set `monitoring.alloy.verify_receiver.mode: ack` (leave both URL knobs empty) and the role runs the acknowledging receiver itself. |
 | Tenant run: token rejected | PAT expired — recreate it for the `admin` service user and update the vault (§2). |
-| Host reinstalled / reimaged | Two things: delete the stale host-returned keys from `vault.yml` (§2), then deploy with `make deploy FORCE=1` so the new SSH host key is re-pinned and the cached facts / generated tenant render are dropped. |
+| Host reinstalled / reimaged | Run `make deploy FORCE=1 HOST=<host>`: it verifies/accepts the new SSH host key, backs up `vault.yml`, prunes declared host-returned secrets, and drops cached facts and the generated tenant render. (`FORCE=1` on `dry-run` leaves the vault untouched.) |
 | A vault file is unreadable | It must be ansible-vault encrypted; the helpers re-encrypt a plaintext file on the next run. |
 | SSH refuses the private key (`UNPROTECTED PRIVATE KEY FILE`, `are too open`) | The shared `scripts/run-with-ssh-agent.sh` starts the pinned Keychain agent, loads the configured keys and retries once automatically. If it still fails, check the `users.<id>.ssh.private_key` paths in the host's `main.yml` and run `make agent-load`. |
 
@@ -420,6 +421,10 @@ ssh <host> 'cd /opt/netbird && docker compose ps'
 - Never commit `vault.yml` (gitignored).
 - The vault password file is required to decrypt any vault.
 - Keep a copy of `vault.yml` (which holds the datastore key) off-host.
+- Rotate project-generated secrets with `make rotate HOST=<host>` (optional
+  positional/`SECRET=` names to limit the set): the vault is backed up under
+  `backup/vaults/<host>/`, the selected generated values are replaced, then
+  `make deploy` applies them.
 
 ## 10. Manual verification on a disposable or designated host
 

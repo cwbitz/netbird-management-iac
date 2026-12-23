@@ -55,9 +55,11 @@ make install
 # 2. Scaffold the host from the committed template: writes the inventory entry
 #    (address/port) and an encrypted vault.yml, and creates host_vars/.
 make prep HOST=netbird-1 IP=203.0.113.10 PORT=22
-#    - inventory/host_vars/netbird-1/main.yml  -> server.domain_name
-#    - the encrypted vault (make edit HOST=netbird-1)
-#      -> SSH creds, ACME email, optional owner
+#    - inventory/host_vars/netbird-1/main.yml -> server.domain_name, ACME email,
+#      SSH key paths, owner/account settings
+#    - the encrypted vault (make edit HOST=netbird-1) -> passwords and other
+#      secret values only
+#    - .config/netbird/tenant.yml -> tenant groups/policies/networks/users
 
 # 3. Dry-run, then deploy (deploy also applies the tenant state)
 make dry-run
@@ -92,6 +94,7 @@ defaulting to the single management node.
 | SSH hardening (key-only admin by default; root policy via `sshd.permit_root_login`) | applied by `site.yml` (`sshd.*`) | [Runbook §5b](docs/RUNBOOK.md) |
 | Region-restricted APT / Docker mirrors | `mirrors.apt`, `mirrors.docker_registry` | [Runbook §6](docs/RUNBOOK.md) |
 | Update pinned stack images (warns, backs up, then deploys) | `make update` | [Runbook §7](docs/RUNBOOK.md) |
+| Rotate project-generated vault secrets (backup vault, then deploy) | `make rotate [SECRET...] HOST=<host>` | [Runbook §9](docs/RUNBOOK.md) |
 | External identity providers (OIDC) | Dashboard / API | [`docs/IDP.md`](docs/IDP.md) |
 
 ## Layout
