@@ -153,9 +153,10 @@ What you can codify:
 | Audit / events | No | read-only |
 
 `*` = the declaration is code, but a one-time secret is not reproducible; store it
-in a secret manager. Unset options are skipped; `netbird_networks.routers` needs an
-enrolled peer, and `netbird_services` / `netbird_service_domains` need a registered
-proxy cluster.
+in a secret manager. Unset options are skipped; a `netbird_networks.routers`
+entry using by-name `routers[].peer` needs an enrolled peer (bindings through
+`routers[].peer_groups` do not), and `netbird_services` /
+`netbird_service_domains` need a registered proxy cluster.
 
 Order for routed networks and exit nodes:
 
