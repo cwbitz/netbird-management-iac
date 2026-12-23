@@ -7,15 +7,15 @@
       ansible.builtin.include_role:
         name: monitoring
         tasks_from: cleanup
-      when: not (monitoring_enabled | default(false) | bool)
+      when: not (monitoring_enable | default(false) | bool)
 
     - name: "Agent | Converge the disabled overlay agent off"
       ansible.builtin.include_role:
         name: agent
         tasks_from: cleanup
-      when: not (monitoring_enabled | default(false) | bool)
+      when: not (monitoring_enable | default(false) | bool)
 
     - name: "Monitoring | Apply the monitoring stack"
       ansible.builtin.include_role:
         name: monitoring
-      when: monitoring_enabled | default(false) | bool
+      when: monitoring_enable | default(false) | bool

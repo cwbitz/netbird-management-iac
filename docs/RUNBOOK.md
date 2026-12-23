@@ -189,9 +189,9 @@ CrowdSec web UI reach it over the mesh (never on a public interface); Alloy's ow
 # inventory/host_vars/<host>/main.yml
 monitoring:
   node_exporter:
-    enabled: true
+    enable: true
   alloy:
-    enabled: true                              # ship host logs to a central Loki
+    enable: true                              # ship host logs to a central Loki
     loki_push_url: "http://<central-peer>.netbird.selfhosted:3100"   # or "<overlay-ip>:3100"
     prometheus_remote_write_url: "http://<central-peer>.netbird.selfhosted:9090"   # base URL
     verify_push: true                          # optional: fail when the push is not acknowledged
@@ -208,7 +208,7 @@ receiver and derive both URLs from it instead of hand-starting one:
 # inventory/host_vars/<host>/main.yml
 monitoring:
   alloy:
-    enabled: true
+    enable: true
     verify_receiver:
       mode: ack        # loopback-only, acknowledges + discards
       port: 3100       # optional, default 3100
@@ -218,14 +218,14 @@ monitoring:
 project, `127.0.0.1:<port>`, pinned nginx) that answers `/api/v1/write` and
 `/loki/api/v1/push` with 2xx, derives `loki_push_url` and
 `prometheus_remote_write_url` from that address, and runs the `verify_push`
-check as usual. It applies only while `alloy.enabled` is true, switches
+check as usual. It applies only while `alloy.enable` is true, switches
 `verify_push` on by itself, and both URL knobs must be empty (the receiver is
 the only destination). It proves Alloy's configuration, scrape and write path
 and that nothing was dropped; it does not prove that a real Loki/Prometheus
 ingests the data, so keep it to test hosts. `mode: disabled` (the default) sends
 to the configured central URLs.
 
-When `monitoring.alloy.enabled` is set and the central Loki does not answer from
+When `monitoring.alloy.enable` is set and the central Loki does not answer from
 the host (the peer has not enrolled yet after a rebuild, for example), the run
 prints a warning and still deploys the Alloy stack; it starts shipping as soon
 as the central peer is reachable. That probe is skipped when the local receiver
@@ -249,8 +249,8 @@ Keep it off where the receiver is expected to be unreachable at deploy time (a
 central peer that has not re-enrolled yet) — that case stays the non-fatal
 warning above — or use the local receiver above.
 
-The toggles converge **off** as well as on: setting `node_exporter.enabled: false`,
-`crowdsec.enabled: false` or `alloy.enabled: false` stops and disables the
+The toggles converge **off** as well as on: setting `node_exporter.enable: false`,
+`crowdsec.enable: false` or `alloy.enable: false` stops and disables the
 matching units (node_exporter; crowdsec + crowdsec-firewall-bouncer) and removes
 the monitoring containers (the compose project in `/opt/monitoring` and the
 CrowdSec blocklist importer). Setting `verify_receiver.mode` back to `disabled`
@@ -281,7 +281,7 @@ make deploy TAGS=sshd       # SSH policy (roles/sshd)
 ```yaml
 # inventory/host_vars/<host>/main.yml
 firewall:
-  enabled: true
+  enable: true
 sshd:
   permit_root_login: "no"
   password_authentication: false
@@ -305,11 +305,11 @@ sshd:
   keep SSH for it. Details:
   [`components/sshd-hardening.md`](components/sshd-hardening.md).
 - Rollback (or console recovery):
-  set `firewall.enabled: false` and run `make deploy TAGS=firewall` (or `make
+  set `firewall.enable: false` and run `make deploy TAGS=firewall` (or `make
   deploy`) to converge the firewall off; when SSH is already affected, recover
   from the provider console with
   `systemctl disable --now firewall && nft delete table inet basefw`, then set
-  `firewall.enabled: false`. For SSH,
+  `firewall.enable: false`. For SSH,
   `rm /etc/ssh/sshd_config.d/00-sshd-hardening.conf && systemctl reload ssh`
   from the provider console, then set `sshd.password_authentication: true` so a
   later deploy keeps the recovered policy.
@@ -382,7 +382,7 @@ distro sources, restore the backups, remove that file and clear `mirrors.apt`.
   (the data volume **and** the same `vault.yml`).
 - **Config rollback**: `git revert` or edit the per-host vars, then `make
   deploy`.
-- **Firewall rollback**: set `firewall.enabled: false` and run `make deploy
+- **Firewall rollback**: set `firewall.enable: false` and run `make deploy
   TAGS=firewall` (or `make deploy`): the cleanup path stops and disables
   `firewall.service`, drops the loaded `inet basefw` table and removes the unit
   and rendered ruleset. Use the provider console if SSH is affected.
@@ -397,7 +397,7 @@ distro sources, restore the backups, remove that file and clear `mirrors.apt`.
 | TLS / OIDC not answering | Domain A record resolves to the host; TCP 80/443 open; `docker logs netbird-traefik`. |
 | STUN / relay clients fail | UDP 3478 open; Traefik owns `172.30.0.10`. |
 | `prometheus-node-exporter` failed after a reboot | The overlay address was never created: the drop-in waits ~90s then gives up (5 retries). Check `docker ps` / `ip -br addr show wt0` / `journalctl -u prometheus-node-exporter`. A manual `systemctl start prometheus-node-exporter` clears it once the overlay is up. |
-| Dashboard/API answer locally but not from the internet (firewall applied) | `nft list table inet basefw` — the declared TCP ports must be there (the NetBird agent adds one extra `iifname "wt0" counter … accept` rule of its own; that is expected). `make deploy TAGS=firewall` re-verifies them from the control node. Roll back by setting `firewall.enabled: false` and running `make deploy TAGS=firewall` (provider console if SSH is affected). |
+| Dashboard/API answer locally but not from the internet (firewall applied) | `nft list table inet basefw` — the declared TCP ports must be there (the NetBird agent adds one extra `iifname "wt0" counter … accept` rule of its own; that is expected). `make deploy TAGS=firewall` re-verifies them from the control node. Roll back by setting `firewall.enable: false` and running `make deploy TAGS=firewall` (provider console if SSH is affected). |
 | `make deploy TAGS=sshd` failed and the host kept its previous SSH policy | Expected: the role reverted the drop-in and failed. Read the failing task (the key-only login probe is the usual one): the `iac` key must be authorized by `make deploy` and accepted by OpenSSH (`make agent-load` for a `/mnt/c` key). |
 | No usable SSH login after hardening | Recover from the provider console: `rm /etc/ssh/sshd_config.d/00-sshd-hardening.conf && systemctl reload ssh`, then set `sshd.password_authentication: true` and re-run. |
 | `make dry-run` fails before gathering facts with `Permission denied` | The host has no `iac` account yet; the first run must be `make deploy` (bootstrap creates the account/key). |
@@ -428,8 +428,8 @@ ssh <host> 'cd /opt/netbird && docker compose ps'
   `backup/vaults/<host>/`, the selected generated values are replaced, then
   `make deploy` applies them.
 - Monitoring knobs in `host_vars/<host>/main.yml`: per-component
-  `monitoring.node_exporter.enabled` / `monitoring.crowdsec.enabled` /
-  `monitoring.alloy.enabled`, `monitoring.node_exporter.collectors`,
+  `monitoring.node_exporter.enable` / `monitoring.crowdsec.enable` /
+  `monitoring.alloy.enable`, `monitoring.node_exporter.collectors`,
   `monitoring.crowdsec.generate_webui_machine_password`, and Alloy journal
   presets (`monitoring.alloy.journal_presets` / `journal_extras`).
 
@@ -461,7 +461,7 @@ to skip.
       reachable by the central web UI over the mesh; local clients use the same
       address); both CrowdSec
       units are active and the bouncer is loaded.
-- [ ] `monitoring.alloy.enabled: true` with a reachable `loki_push_url`: SSH
+- [ ] `monitoring.alloy.enable: true` with a reachable `loki_push_url`: SSH
       journal events arrive; an unreachable Loki is a warning, not a failure.
 - [ ] `monitoring.alloy.verify_receiver.mode: ack` (with both URL knobs empty):
       the run passes, the `verify-receiver` container is up, it listens only on
@@ -470,9 +470,9 @@ to skip.
       zero. Flipping `mode` back to `disabled` removes the container on the next run.
 - [ ] `verify_push: true` with a central receiver on a closed port (no local
       receiver) fails the run and names the knob.
-- [ ] `firewall.enabled: true`: only 80/TCP, 443/TCP and 3478/UDP (plus SSH and
+- [ ] `firewall.enable: true`: only 80/TCP, 443/TCP and 3478/UDP (plus SSH and
       WireGuard) are open; the rule set is identical on a re-run.
-- [ ] `firewall.enabled: false`: the unit is stopped and disabled, the loaded
+- [ ] `firewall.enable: false`: the unit is stopped and disabled, the loaded
       `inet basefw` table and the unit/ruleset files are removed; a re-run
       changes nothing; re-enabling renders and loads the table again.
 - [ ] `sshd` with `password_authentication: false` and no keyed login: refuses
@@ -569,7 +569,7 @@ is written to `/var/backups/crowdsec-pre-<version>.tgz`.
 
 The optional blocklist importer runs next to the LAPI and is controlled by:
 
-- `crowdsec.blocklist_import.enabled` — deploy the importer;
+- `crowdsec.blocklist_import.enable` — deploy the importer;
 - `crowdsec.blocklist_import.preset` — `embedded` (~20k high-confidence IPs),
   `server` (conservative server set), or `max` (all feeds);
 - `crowdsec.blocklist_import.interval` — seconds between runs;

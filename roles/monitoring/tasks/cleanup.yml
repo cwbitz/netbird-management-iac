@@ -6,18 +6,18 @@
   ansible.builtin.set_fact:
     monitoring_disabled_units: >-
       {{ ([svc_node_exporter]
-          if not (monitoring_enabled | default(false) | bool)
-             or not (node_exporter_enabled | default(false) | bool) else [])
+          if not (monitoring_enable | default(false) | bool)
+             or not (node_exporter_enable | default(false) | bool) else [])
          + ([svc_crowdsec, svc_crowdsec_firewall_bouncer]
-            if not (monitoring_enabled | default(false) | bool)
-               or not (crowdsec_enabled | default(false) | bool) else []) }}
+            if not (monitoring_enable | default(false) | bool)
+               or not (crowdsec_enable | default(false) | bool) else []) }}
     monitoring_alloy_teardown: >-
-      {{ not (monitoring_enabled | default(false) | bool)
-         or not (alloy_enabled | default(false) | bool) }}
+      {{ not (monitoring_enable | default(false) | bool)
+         or not (alloy_enable | default(false) | bool) }}
     monitoring_blocklist_importer_teardown: >-
-      {{ not (monitoring_enabled | default(false) | bool)
-         or not (crowdsec_enabled | default(false) | bool)
-         or not (crowdsec_blocklist_import_enabled | default(false) | bool) }}
+      {{ not (monitoring_enable | default(false) | bool)
+         or not (crowdsec_enable | default(false) | bool)
+         or not (crowdsec_blocklist_import_enable | default(false) | bool) }}
 
 - name: "Monitoring | Stop and disable the disabled monitoring units"
   ansible.builtin.systemd_service:

@@ -232,7 +232,7 @@ this project's vars/vault. Rules:
   `netbird_owner`. Host security roles live in the same playbook with their own
   tags: `users` (accounts/keys/sudoers), `firewall` (default-deny inbound base
   firewall, see
-  `docs/components/firewall.md`, opt-in via `firewall.enabled`) and `sshd`
+  `docs/components/firewall.md`, opt-in via `firewall.enable`) and `sshd`
   (`roles/sshd`, see `docs/components/sshd-hardening.md`, applied on every
   `site.yml` run with `sshd.password_authentication` /
   `sshd.kbd_interactive_authentication` / `sshd.permit_root_login`) —
@@ -273,7 +273,7 @@ this project's vars/vault. Rules:
   (the route-less `rhost_setup_key`, which assigns the `rhost` group and
   grants no exit/LAN routes)
   and the exporters bind the overlay
-  address; with `monitoring.alloy.enabled: true`
+  address; with `monitoring.alloy.enable: true`
   + `loki_push_url` an Alloy container ships journald SSH events to a central Loki
   over the overlay (an overlay IP, or preferably the central peer's NetBird name
   `<peer>.netbird.selfhosted`, resolved by the container through the agent). With
@@ -291,7 +291,7 @@ this project's vars/vault. Rules:
   (`127.0.0.1:<port>`) receiver in the same compose project that answers both
   write paths with 2xx, derives both push URLs from it (the two URL knobs stay
   empty), and lets `verify_push` prove the pipeline with no central stack. It
-  applies only while `alloy.enabled` is true, switches `verify_push` on, and
+  applies only while `alloy.enable` is true, switches `verify_push` on, and
   discards the data; `disabled` is the default and keeps Alloy pointed at the
   configured central URLs.
 - `make print [HOST=<name>]` — resolved host vars incl. decrypted vault; HOST
@@ -333,7 +333,7 @@ this project's vars/vault. Rules:
 - The public domain's A record must point at the host and **TCP 80/443 + UDP 3478**
   must be open **before** deploy, or Let's Encrypt (TLS-ALPN-01) and STUN will not
   work. The full contract is in `docs/components/networking.md`. The optional host
-  firewall (`firewall.enabled`) enforces exactly that contract rather than
+  firewall (`firewall.enable`) enforces exactly that contract rather than
   replacing it — it defaults to the same three ports and re-verifies them from the
   control node after applying. When disabled, `site.yml` runs the role's cleanup
   tasks (`tasks_from: cleanup`) to stop and disable the unit, drop the loaded

@@ -2,7 +2,7 @@
 
 `roles/firewall/` — the host's **base firewall**: default-deny inbound, applied
 as a dedicated nftables table (`inet basefw`) and persisted by a oneshot systemd
-unit. Opt-in per host (`firewall.enabled`, off by default). Reached via
+unit. Opt-in per host (`firewall.enable`, off by default). Reached via
 `make deploy TAGS=firewall` or `playbooks/site.yml`. Debian-family only.
 
 ## Why
@@ -26,7 +26,7 @@ re-verified from the control node after applying.
 | — | — | `iif lo`, plus `ct state established,related` (ACME, DNS, image pulls, apt, GeoLite2) |
 | `wt0` | — | the overlay: only authenticated mesh peers can appear there |
 | `firewall_netbird_wg_port` (51820) | UDP | the overlay's WireGuard port, so direct P2P paths keep working (before any conntrack rule) |
-| `firewall_ssh_port` (inventory `ansible_port`, then 22) | TCP | SSH (CrowdSec bans the brute force when `monitoring.crowdsec.enabled`) |
+| `firewall_ssh_port` (inventory `ansible_port`, then 22) | TCP | SSH (CrowdSec bans the brute force when `monitoring.crowdsec.enable`) |
 | 80 | TCP | Traefik: ACME TLS-ALPN-01 + HTTP→HTTPS redirect |
 | `server.exposed_port` (443) | TCP | Traefik: dashboard, REST API/gRPC, OAuth2, relay WebSocket |
 | `server.stun_port` (3478) | UDP | STUN/TURN of the signal/relay service |
@@ -87,7 +87,7 @@ the Ansible-managed oneshot unit `firewall.service`. It never enables
 Debian's `nftables.service` (whose stock config does `flush ruleset`, which would
 race with Docker/CrowdSec/NetBird at boot).
 
-Set `firewall.enabled: false` in the host's `main.yml` and run `make deploy`
+Set `firewall.enable: false` in the host's `main.yml` and run `make deploy`
 (or `make deploy TAGS=firewall`) to converge the firewall off. `site.yml`
 includes the role's cleanup tasks (`tasks_from: cleanup`) while the firewall is
 disabled: they stop and disable `firewall.service`, drop the loaded `inet basefw`
@@ -101,7 +101,7 @@ the provider console:
 ```bash
 # Emergency rollback to no base firewall on the host:
 systemctl disable --now firewall && nft delete table inet basefw
-# Then set firewall.enabled: false in the host's main.yml and re-run make deploy.
+# Then set firewall.enable: false in the host's main.yml and re-run make deploy.
 ```
 
 ## See also

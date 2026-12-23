@@ -69,7 +69,7 @@
   roles:
     - role: firewall
       tags: [firewall]
-      when: firewall_enabled | default(false) | bool
+      when: firewall_enable | default(false) | bool
     - role: users
       tags: [users]
     - role: management
@@ -83,7 +83,7 @@
         tasks_from: cleanup
         apply:
           tags: [firewall]
-      when: not (firewall_enabled | default(false) | bool)
+      when: not (firewall_enable | default(false) | bool)
 
     - name: "Firewall | Verify the public contract from the control node"
       tags: [firewall]
@@ -92,4 +92,4 @@
         tasks_from: verify
         apply:
           tags: [firewall]
-      when: firewall_enabled | default(false) | bool
+      when: firewall_enable | default(false) | bool
