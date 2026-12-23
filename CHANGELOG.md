@@ -1,5 +1,22 @@
 # Changelog
 
+## [7.0.0](https://github.com/cwbitz/netbird-management-iac/compare/v6.2.4...v7.0.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **users:** migrate admin account schema and make bootstrap idempotent
+* **config:** standardize project enable switches to enable
+
+### Features
+
+* **users:** migrate admin account schema and make bootstrap idempotent ([b4e8a1b](https://github.com/cwbitz/netbird-management-iac/commit/b4e8a1bffc0aacebbaa1fbe50459899542918af9))
+
+
+### Code Refactoring
+
+* **config:** standardize project enable switches to enable ([0d7949a](https://github.com/cwbitz/netbird-management-iac/commit/0d7949a6b78dcfa12c00956e77b3f20cd8d4e120))
+
 ## [6.2.4](https://github.com/cwbitz/netbird-management-iac/compare/v6.2.3...v6.2.4) (2026-12-23)
 
 
