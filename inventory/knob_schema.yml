@@ -60,8 +60,8 @@ operator_knob_schema:
 # Per-key expressions of the grouped mappings (firewall, sshd, monitoring,
 # server), keyed by the dotted path the operator sees in the host's main.yml.
 operator_knob_nested:
-  firewall.enabled: >-
-    ((firewall | default({}, true)).enabled | default(false)) is boolean
+  firewall.enable: >-
+    ((firewall | default({}, true)).enable | default(false)) is boolean
   firewall.allow_icmp: >-
     ((firewall | default({}, true)).allow_icmp | default(true)) is boolean
   sshd.password_authentication: >-
@@ -71,8 +71,8 @@ operator_knob_nested:
   sshd.permit_root_login: >-
     ((sshd | default({}, true)).permit_root_login | default('no') | string)
     in ["no", "prohibit-password"]
-  monitoring.node_exporter.enabled: >-
-    (((monitoring | default({}, true)).node_exporter | default({})).enabled
+  monitoring.node_exporter.enable: >-
+    (((monitoring | default({}, true)).node_exporter | default({})).enable
      | default(false)) is boolean
   monitoring.node_exporter.collectors: >-
     (((monitoring | default({}, true)).node_exporter | default({})).collectors
@@ -81,8 +81,8 @@ operator_knob_nested:
      | default([])) is string) and
     not ((((monitoring | default({}, true)).node_exporter | default({})).collectors
      | default([])) is mapping)
-  monitoring.crowdsec.enabled: >-
-    (((monitoring | default({}, true)).crowdsec | default({})).enabled
+  monitoring.crowdsec.enable: >-
+    (((monitoring | default({}, true)).crowdsec | default({})).enable
      | default(false)) is boolean
   monitoring.crowdsec.generate_webui_machine_password: >-
     (((monitoring | default({}, true)).crowdsec | default({})).generate_webui_machine_password
@@ -90,9 +90,9 @@ operator_knob_nested:
   monitoring.crowdsec.blocklist_import: >-
     (((monitoring | default({}, true)).crowdsec | default({})).blocklist_import
      | default({})) is mapping
-  monitoring.crowdsec.blocklist_import.enabled: >-
+  monitoring.crowdsec.blocklist_import.enable: >-
     ((((monitoring | default({}, true)).crowdsec | default({})).blocklist_import
-     | default({})).enabled | default(false)) is boolean
+     | default({})).enable | default(false)) is boolean
   monitoring.crowdsec.blocklist_import.preset: >-
     ((((monitoring | default({}, true)).crowdsec | default({})).blocklist_import
      | default({})).preset | default('server') | string)
@@ -113,8 +113,8 @@ operator_knob_nested:
   monitoring.crowdsec.blocklist_import.extra_env: >-
     ((((monitoring | default({}, true)).crowdsec | default({})).blocklist_import
      | default({})).extra_env | default({})) is mapping
-  monitoring.alloy.enabled: >-
-    (((monitoring | default({}, true)).alloy | default({})).enabled
+  monitoring.alloy.enable: >-
+    (((monitoring | default({}, true)).alloy | default({})).enable
      | default(false)) is boolean
   monitoring.alloy.loki_push_url: >-
     (((monitoring | default({}, true)).alloy | default({})).loki_push_url

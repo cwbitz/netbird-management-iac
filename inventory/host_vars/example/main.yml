@@ -67,7 +67,7 @@ sshd:
 # surface at the mesh contract (TCP 80/443, UDP 3478) plus SSH and the overlay;
 # the port matrix is fixed, not configurable.
 firewall:
-  enabled: false
+  enable: false
   allow_icmp: true
 
 # --- Host monitoring + host security (make monitoring) -----------------------
@@ -78,7 +78,7 @@ firewall:
 # converges off too (the packages stay installed).
 monitoring:
   node_exporter:
-    enabled: false
+    enable: false
     # node_exporter collector toggles enabled on top of the package defaults.
     collectors:
       - buddyinfo
@@ -100,7 +100,7 @@ monitoring:
       - xfrm
       - zoneinfo
   crowdsec:
-    enabled: false
+    enable: false
     # Serve the central CrowdSec web UI: create its read-only machine account on
     # this LAPI (listening on the overlay address, `:8080`, reachable by the
     # reading project's web UI over the mesh). The password is generated into
@@ -111,7 +111,7 @@ monitoring:
     # embedded ~= 20k high-confidence IPs, server = conservative server set,
     # max = all 32 feeds. Lower max_decisions and raise interval on small VPSes.
     blocklist_import:
-      enabled: false
+      enable: false
       preset: "server"
       interval: 3600
       max_decisions: 15000
@@ -119,9 +119,9 @@ monitoring:
       decision_duration: "24h"
       extra_env: {}
   alloy:
-    # Ship host logs to a central Loki reachable over the overlay (alloy.enabled
+    # Ship host logs to a central Loki reachable over the overlay (alloy.enable
     # requires loki_push_url).
-    enabled: false
+    enable: false
     # Central Loki endpoint over the overlay: an overlay IP, or preferably the
     # central peer's NetBird name ("http://<peer>.netbird.selfhosted:3100"), which
     # survives a re-enrolled central peer.

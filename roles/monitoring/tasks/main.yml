@@ -22,7 +22,7 @@
       (http://{{ alloy_verify_receiver_address }}); leave
       monitoring.alloy.loki_push_url and monitoring.alloy.prometheus_remote_write_url
       empty so the local receiver is the only destination.
-  when: alloy_verify_receiver_enabled | bool
+  when: alloy_verify_receiver_enable | bool
 
 - name: "Monitoring | Wait for a busy package-manager lock instead of failing"
   ansible.builtin.include_role:
@@ -40,7 +40,7 @@
     state: present
     update_cache: true
     lock_timeout: "{{ apt_lock_timeout }}"
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec]
 
 - name: "Monitoring | Ensure the CrowdSec apt keyring directory exists"
@@ -50,7 +50,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec]
 
 - name: "Monitoring | Download the CrowdSec repository key"
@@ -60,7 +60,7 @@
     owner: root
     group: root
     mode: "0644"
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec]
 
 - name: "Monitoring | Dearmor the CrowdSec repository key"
@@ -74,7 +74,7 @@
       - "{{ crowdsec_apt_keyring }}"
       - /etc/apt/keyrings/crowdsec_crowdsec-archive-keyring.asc
     creates: "{{ crowdsec_apt_keyring }}"
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec]
 
 - name: "Monitoring | Add the CrowdSec apt repository"
@@ -83,14 +83,14 @@
     filename: crowdsec
     state: present
     update_cache: true
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec]
 
 - name: "Monitoring | Check whether CrowdSec is already installed"
   ansible.builtin.stat:
     path: /etc/crowdsec
   register: monitoring_crowdsec_installed
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec]
 
 - name: "Monitoring | Back up CrowdSec before the pinned upgrade"
@@ -105,7 +105,7 @@
       - var/lib/crowdsec
     creates: "/var/backups/crowdsec-pre-{{ crowdsec_version }}.tgz"
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - monitoring_crowdsec_installed.stat.exists | default(false)
   tags: [crowdsec]
 
@@ -116,7 +116,7 @@
     update_cache: true
     lock_timeout: "{{ apt_lock_timeout }}"
   register: monitoring_crowdsec_install
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec]
 
 - name: "Monitoring | Restart CrowdSec after the pinned install"
@@ -125,7 +125,7 @@
     state: restarted
     daemon_reload: true
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - monitoring_crowdsec_install is changed
   tags: [crowdsec]
 
@@ -135,20 +135,20 @@
   register: monitoring_crowdsec_version
   changed_when: false
   failed_when: not (monitoring_crowdsec_version.stdout | trim).startswith(crowdsec_version)
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec]
 
 - name: "Monitoring | Select the packages to install"
   ansible.builtin.set_fact:
     monitoring_packages: >-
-      {{ ([pkg_node_exporter] if node_exporter_enabled | bool else [])
+      {{ ([pkg_node_exporter] if node_exporter_enable | bool else [])
          }}
 
 - name: "Monitoring | Check whether the firewall bouncer is already configured"
   ansible.builtin.stat:
     path: /etc/crowdsec/bouncers
   register: monitoring_bouncer_configured
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec]
 
 - name: "Monitoring | Back up the firewall bouncer configuration"
@@ -162,7 +162,7 @@
       - etc/crowdsec/bouncers
     creates: "/var/backups/crowdsec-firewall-bouncer-pre-{{ crowdsec_firewall_bouncer_version }}.tgz"
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - monitoring_bouncer_configured.stat.exists | default(false)
   tags: [crowdsec]
 
@@ -173,7 +173,7 @@
     update_cache: true
     lock_timeout: "{{ apt_lock_timeout }}"
   register: monitoring_bouncer_install
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec]
 
 - name: "Monitoring | Remove the conflicting crowdsec-firewall-bouncer package"
@@ -181,7 +181,7 @@
     name: crowdsec-firewall-bouncer
     state: absent
     lock_timeout: "{{ apt_lock_timeout }}"
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec]
 
 - name: "Monitoring | Restart the firewall bouncer after the pinned install"
@@ -190,7 +190,7 @@
     state: restarted
     daemon_reload: true
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - monitoring_bouncer_install is changed
   tags: [crowdsec]
 
@@ -200,7 +200,7 @@
   register: monitoring_bouncer_version
   changed_when: false
   failed_when: not (monitoring_bouncer_version.stdout | trim).startswith(crowdsec_firewall_bouncer_version)
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec]
 
 - name: "Monitoring | Install the monitoring packages"
@@ -221,8 +221,8 @@
     that:
       - (loki_push_url | default('', true) | length) > 0
     fail_msg: >-
-      alloy_enabled requires loki_push_url (logs are pushed to Loki over the overlay).
-  when: alloy_enabled | bool
+      alloy_enable requires loki_push_url (logs are pushed to Loki over the overlay).
+  when: alloy_enable | bool
 
 - name: "Monitoring | Assert the log presets are known"
   ansible.builtin.assert:
@@ -233,7 +233,7 @@
         alloy_journal_presets | default([]) | difference(['ssh', 'security', 'kernel', 'services']) | join(', ')
       }}. Known presets: ssh, security, kernel, services (raw journal matches go in
       alloy_journal_extras).
-  when: alloy_enabled | bool
+  when: alloy_enable | bool
 
 - name: "Monitoring | Ensure the monitoring stack directory exists"
   ansible.builtin.file:
@@ -252,8 +252,8 @@
   changed_when: false
   failed_when: false
   when:
-    - alloy_enabled | bool
-    - not (alloy_verify_receiver_enabled | bool)
+    - alloy_enable | bool
+    - not (alloy_verify_receiver_enable | bool)
     - not ansible_check_mode
 
 - name: "Monitoring | Warn when the central Loki is unreachable"
@@ -265,8 +265,8 @@
       prefer the central peer's NetBird name over an IP literal, and re-run this
       play after that peer re-enrols.
   when:
-    - alloy_enabled | bool
-    - not (alloy_verify_receiver_enabled | bool)
+    - alloy_enable | bool
+    - not (alloy_verify_receiver_enable | bool)
     - not ansible_check_mode
     - (monitoring_loki_probe.status | default(-1)) not in [200, 503]
 
@@ -277,7 +277,7 @@
     owner: root
     group: root
     mode: "0640"
-  when: alloy_enabled | bool
+  when: alloy_enable | bool
   notify: "Monitoring | Restart alloy"
 
 - name: "Monitoring | Render the local verification receiver configuration"
@@ -288,8 +288,8 @@
     group: root
     mode: "0644"
   when:
-    - alloy_enabled | bool
-    - alloy_verify_receiver_enabled | bool
+    - alloy_enable | bool
+    - alloy_verify_receiver_enable | bool
 
 - name: "Monitoring | Render the monitoring stack"
   ansible.builtin.template:
@@ -299,7 +299,7 @@
     group: root
     mode: "0600"
   no_log: true
-  when: alloy_enabled | bool
+  when: alloy_enable | bool
 
 - name: "Monitoring | Deploy the monitoring stack"
   community.docker.docker_compose_v2:
@@ -308,7 +308,7 @@
     state: present
     remove_orphans: true
   when:
-    - alloy_enabled | bool
+    - alloy_enable | bool
     - not ansible_check_mode
 
 - name: "Monitoring | Build the node_exporter listen arguments"
@@ -319,7 +319,7 @@
                  | map('regex_replace', '^(.*)$', '--collector.\1') | list)
          | sort }}
   when:
-    - node_exporter_enabled | bool
+    - node_exporter_enable | bool
     - (overlay_ip | default('', true) | length) > 0
 
 - name: "Monitoring | Configure the node_exporter listen address"
@@ -331,7 +331,7 @@
     group: root
     mode: "0644"
   when:
-    - node_exporter_enabled | bool
+    - node_exporter_enable | bool
     - (overlay_ip | default('', true) | length) > 0
   notify: "Monitoring | Restart node_exporter"
 
@@ -343,7 +343,7 @@
     group: root
     mode: "0755"
   when:
-    - node_exporter_enabled | bool
+    - node_exporter_enable | bool
     - (overlay_ip | default('', true) | length) > 0
 
 - name: "Monitoring | Render the node_exporter overlay-wait drop-in"
@@ -354,7 +354,7 @@
     group: root
     mode: "0644"
   when:
-    - node_exporter_enabled | bool
+    - node_exporter_enable | bool
     - (overlay_ip | default('', true) | length) > 0
   notify: "Monitoring | Restart node_exporter"
 
@@ -376,7 +376,7 @@
     group: root
     mode: "0640"
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - (overlay_ip | default('')) | length > 0
   notify: "Monitoring | Restart crowdsec"
 
@@ -386,7 +386,7 @@
     regexp: '^url:'
     line: 'url: http://{{ overlay_ip }}:8080'
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - (overlay_ip | default('')) | length > 0
 
 - name: "Monitoring | Stat the firewall bouncer configuration"
@@ -394,7 +394,7 @@
     path: /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
   register: monitoring_bouncer_config
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - (overlay_ip | default('')) | length > 0
 
 - name: "Monitoring | Point the firewall bouncer at the overlay LAPI"
@@ -403,7 +403,7 @@
     regexp: '^api_url:'
     line: 'api_url: http://{{ overlay_ip }}:8080/'
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - (overlay_ip | default('')) | length > 0
     - monitoring_bouncer_config.stat.exists | default(false)
   notify: "Monitoring | Restart crowdsec firewall bouncer"
@@ -416,7 +416,7 @@
     group: root
     mode: "0755"
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - (overlay_ip | default('')) | length > 0
 
 - name: "Monitoring | Render the crowdsec overlay-wait drop-in"
@@ -427,7 +427,7 @@
     group: root
     mode: "0644"
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - (overlay_ip | default('')) | length > 0
   notify: "Monitoring | Restart crowdsec"
 
@@ -446,7 +446,7 @@
   retries: 10
   delay: 2
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - (overlay_ip | default('', true) | length) > 0
 
 - name: "Monitoring | Select stale CrowdSec firewall bouncer registrations"
@@ -468,7 +468,7 @@
          | selectattr('ip_address', 'equalto', overlay_ip)
          | list | length > 0 }}
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - (overlay_ip | default('', true) | length) > 0
     - monitoring_bouncers.rc | default(1) == 0
 
@@ -482,7 +482,7 @@
   loop: "{{ monitoring_stale_firewall_bouncers | default([]) }}"
   changed_when: true
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - (overlay_ip | default('', true) | length) > 0
     - monitoring_bouncers.rc | default(1) == 0
     - not ansible_check_mode
@@ -500,7 +500,7 @@
   changed_when: true
   no_log: true
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - (overlay_ip | default('', true) | length) > 0
     - monitoring_bouncers.rc | default(1) == 0
     - monitoring_bouncer_config.stat.exists | default(false)
@@ -512,7 +512,7 @@
     name: "{{ svc_crowdsec_firewall_bouncer }}"
     state: restarted
   when:
-    - crowdsec_enabled | bool
+    - crowdsec_enable | bool
     - (overlay_ip | default('', true) | length) > 0
     - not ansible_check_mode
     - (monitoring_stale_firewall_bouncers | default([]) | length) > 0
@@ -520,20 +520,20 @@
 
 - name: "Monitoring | Converge the CrowdSec web UI machine"
   ansible.builtin.include_tasks: crowdsec_web_ui_machine.yml
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec_generate_webui_machine_password]
 
 - name: "Monitoring | Converge the CrowdSec blocklist importer"
   ansible.builtin.include_tasks: crowdsec_blocklist_import.yml
-  when: crowdsec_enabled | bool
+  when: crowdsec_enable | bool
   tags: [crowdsec_blocklist_import]
 
 - name: "Monitoring | Select the services to manage"
   ansible.builtin.set_fact:
     monitoring_services: >-
-      {{ ([svc_node_exporter] if node_exporter_enabled | bool else [])
+      {{ ([svc_node_exporter] if node_exporter_enable | bool else [])
          + ([svc_crowdsec, svc_crowdsec_firewall_bouncer]
-            if crowdsec_enabled | bool else []) }}
+            if crowdsec_enable | bool else []) }}
 
 - name: "Monitoring | Enable and start the monitoring services"
   ansible.builtin.systemd_service:
@@ -545,7 +545,7 @@
 - name: "Monitoring | Flush the pending restarts before verifying the push"
   ansible.builtin.meta: flush_handlers
   when:
-    - alloy_enabled | bool
+    - alloy_enable | bool
     - alloy_verify_push | bool
     - not ansible_check_mode
 
@@ -561,7 +561,7 @@
   changed_when: false
   failed_when: false
   when:
-    - alloy_enabled | bool
+    - alloy_enable | bool
     - alloy_verify_push | bool
     - not ansible_check_mode
 
@@ -577,7 +577,7 @@
       {{ (monitoring_alloy_metrics_baseline.content | default('')
           | regex_findall(alloy_dropped_entries_re)) | map('float') | sum }}
   when:
-    - alloy_enabled | bool
+    - alloy_enable | bool
     - alloy_verify_push | bool
     - not ansible_check_mode
 
@@ -598,7 +598,7 @@
   changed_when: false
   failed_when: false
   when:
-    - alloy_enabled | bool
+    - alloy_enable | bool
     - alloy_verify_push | bool
     - not ansible_check_mode
 
@@ -628,7 +628,7 @@
       answers a POST there with 2xx from this host. Set verify_push back to
       false when the receiver is expected to be unreachable at deploy time.
   when:
-    - alloy_enabled | bool
+    - alloy_enable | bool
     - alloy_verify_push | bool
     - not ansible_check_mode
 
