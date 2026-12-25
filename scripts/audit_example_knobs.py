@@ -55,7 +55,7 @@ INTERNAL = {
     "sshd_password_authentication", "sshd_kbd_interactive_authentication",
 }
 VAULT_BOUND: set[str] = set()
-DERIVED = {"apt_security_mirror", "netbird_peer_setup_key", "owner_entry", "owner_email", "owner_name"}
+DERIVED = {"users_admin_pam_salt", "users_iac_pam_salt", "apt_security_mirror", "netbird_peer_setup_key", "owner_entry", "owner_email", "owner_name"}
 EXTRA = {
     "mirrors", "timezone", "allow_root_login", "is_test_host",
 }

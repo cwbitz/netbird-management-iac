@@ -203,9 +203,10 @@ this project's vars/vault. Rules:
   a complete, value-accurate mirror of every operator knob. The privacy check
   rejects tracked local-only trees, credential files and real addresses or host
   names; CI additionally scans the full history with `gitleaks`.
-- `make rotate [SECRET...] HOST=<host>` — rotate project-generated vault secrets
-  (`ROTATE_VAULT_KEYS`), backing up the vault under `backup/vaults/<host>/` and
-  deploying afterward; positional/`SECRET=` names limit the rotated keys.
+- `make rotate [SECRET...] HOST=<host>` — rotate only keys declared eligible in
+  `rotate_policy.yml` (default: `vault_relay_auth_secret`), backing up the vault
+  under `backup/vaults/<host>/` and deploying afterward; `rotate: never` keys are
+  refused even when named.
 - `make monitoring` — apply `playbooks/monitoring.yml` (node_exporter, CrowdSec,
   Alloy and the overlay agent); `monitoring.*` component toggles live under
   `monitoring` in `host_vars/<host>/main.yml`.

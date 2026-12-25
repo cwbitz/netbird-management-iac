@@ -423,9 +423,12 @@ ssh <host> 'cd /opt/netbird && docker compose ps'
 - Never commit `vault.yml` (gitignored).
 - The vault password file is required to decrypt any vault.
 - Keep a copy of `vault.yml` (which holds the datastore key) off-host.
-- Rotate project-generated secrets with `make rotate HOST=<host>` (optional
-  positional/`SECRET=` names to limit the set): the vault is backed up under
-  `backup/vaults/<host>/`, the selected generated values are replaced, then
+- Rotate policy-eligible secrets with `make rotate HOST=<host>` (optional
+  positional/`SECRET=` names to limit the set): the committed `rotate_policy.yml`
+  declares each key's owner and strategy, and only `delete-redeploy` /
+  `api-handler` keys are eligible (default: `vault_relay_auth_secret`; operator,
+  shared and persistent keys are `rotate: never` and refused). The vault is
+  backed up under `backup/vaults/<host>/`, the selected values are rotated, then
   `make deploy` applies them.
 - Monitoring knobs in `host_vars/<host>/main.yml`: per-component
   `monitoring.node_exporter.enable` / `monitoring.crowdsec.enable` /

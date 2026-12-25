@@ -94,7 +94,7 @@ defaulting to the single management node.
 | SSH hardening (key-only admin by default; root policy via `sshd.permit_root_login`) | applied by `site.yml` (`sshd.*`) | [Runbook §5b](docs/RUNBOOK.md) |
 | Region-restricted APT / Docker mirrors | `mirrors.apt`, `mirrors.docker_registry` | [Runbook §6](docs/RUNBOOK.md) |
 | Update pinned stack images (warns, backs up, then deploys) | `make update` | [Runbook §7](docs/RUNBOOK.md) |
-| Rotate project-generated vault secrets (backup vault, then deploy) | `make rotate [SECRET...] HOST=<host>` | [Runbook §9](docs/RUNBOOK.md) |
+| Rotate policy-eligible vault secrets (default: `vault_relay_auth_secret`; backup vault, then deploy) | `make rotate [SECRET...] HOST=<host>` | [Runbook §9](docs/RUNBOOK.md) |
 | External identity providers (OIDC) | Dashboard / API | [`docs/IDP.md`](docs/IDP.md) |
 
 ## Layout
