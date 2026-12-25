@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.1.0](https://github.com/cwbitz/netbird-management-iac/compare/v7.0.1...v7.1.0) (2026-12-25)
+
+
+### Features
+
+* **vault:** enforce rotate policy, add make set, and converge PAM passwords ([#33](https://github.com/cwbitz/netbird-management-iac/issues/33)) ([359e7b8](https://github.com/cwbitz/netbird-management-iac/commit/359e7b86fd88822b58c8b91cd0982698ab3f4369))
+
 ## [7.0.1](https://github.com/cwbitz/netbird-management-iac/compare/v7.0.0...v7.0.1) (2026-12-23)
 
 
