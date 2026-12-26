@@ -46,7 +46,9 @@ gotchas in [`AGENTS.md`](AGENTS.md).
   the `deploy` password probe needs it) and the Keychain ssh-agent
   fallback.
 
-## Quickstart
+## Quick Start
+
+Run `make help` for the public target list. A minimal first deployment:
 
 ```bash
 # 1. Toolchain + collections
@@ -57,11 +59,13 @@ make install
 make prep HOST=netbird-1 IP=203.0.113.10 PORT=22
 #    - inventory/host_vars/netbird-1/main.yml -> server.domain_name, ACME email,
 #      SSH key paths, owner/account settings
-#    - the encrypted vault (make edit HOST=netbird-1) -> passwords and other
-#      secret values only
 #    - .config/netbird/tenant.yml -> tenant groups/policies/networks/users
 
-# 3. Dry-run, then deploy (deploy also applies the tenant state)
+# 3. Fill the non-secret settings, then edit the encrypted vault
+#    (passwords and other secret values only)
+make edit HOST=netbird-1
+
+# 4. Dry-run, then deploy (deploy also applies the tenant state)
 make dry-run
 make deploy
 ```
@@ -93,15 +97,27 @@ defaulting to the single management node.
 | Host firewall (default-deny inbound; mesh contract 80/443/tcp, 3478/udp) | `firewall.enable: true` | [Runbook §5b](docs/RUNBOOK.md) |
 | SSH hardening (key-only admin by default; root policy via `sshd.permit_root_login`) | applied by `site.yml` (`sshd.*`) | [Runbook §5b](docs/RUNBOOK.md) |
 | Region-restricted APT / Docker mirrors | `mirrors.apt`, `mirrors.docker_registry` | [Runbook §6](docs/RUNBOOK.md) |
-| Update pinned stack images (prompts/`CONFIRM=1`, backs up, then deploys) | `make update` | [Runbook §7](docs/RUNBOOK.md) |
-| Rotate policy-eligible vault secrets (default: `vault_relay_auth_secret`; backup vault, then deploy) | `make rotate [SECRET...] HOST=<host>` | [Runbook §9](docs/RUNBOOK.md) |
-| Set vault secrets from a hidden prompt (backup vault, then deploy; `set: manual` keys refused) | `make set <VAULT>... HOST=<host>` | [Runbook §9](docs/RUNBOOK.md) |
 | External identity providers (OIDC) | Dashboard / API | [`docs/IDP.md`](docs/IDP.md) |
 
-Vault and inspection helpers: `make view [HOST=<hostname>]` prints every
-configured vault (or one with `HOST`), `make edit [HOST=<hostname>]` edits one,
-`make print [HOST=<hostname>]` prints resolved host variables including
-decrypted vault values, and `make help` lists the public targets.
+## Makefile Targets
+
+Run `make help` for the public target list (below). Internal and one-shot
+targets are hidden from `make help` and documented in
+[`AGENTS.md`](AGENTS.md) / the [runbook](docs/RUNBOOK.md).
+
+| Target | Purpose |
+| --- | --- |
+| `make install` | Install the pinned toolchain, Ansible collections and control-node dependencies (`sshpass`, Keychain 3) |
+| `make prep [HOST=<hostname>]` | Scaffold a host: inventory entry + `host_vars/<host>/` (including the encrypted vault); `HOST` defaults to the single inventory host |
+| `make edit [HOST=<hostname>]` | Edit a host vault, keys sorted (`HOST` required when the inventory has several hosts) |
+| `make view [HOST=<hostname>]` | Print every configured vault, or one with `HOST` |
+| `make rotate [SECRET...] HOST=<host>` | Rotate policy-eligible vault secrets (`rotate_policy.yml`; default: `vault_relay_auth_secret`), back up the vault, then deploy |
+| `make set <VAULT>... HOST=<host>` | Replace vault secrets from a hidden prompt, back up and atomically write the vault, then deploy; keys declared `set: manual` are refused |
+| `make deploy [HOST=<hostnames>] [TAGS=<tags>]` | Bootstrap the hosts, deploy the server, apply the tenant state, then converge monitoring; `is_test_host: true` hosts are skipped unless named with `HOST` |
+| `make update` | Update pinned NetBird stack images (prompts; `CONFIRM=1` skips confirmation), back up, then deploy |
+| `make dry-run [HOST=<hostnames>]` | Preview the deploy with `--check --diff` |
+| `make print [HOST=<hostname>]` | Print resolved host variables, including decrypted vault values |
+| `make help` | Show the public target list |
 
 ## Layout
 
