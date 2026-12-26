@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.1.1](https://github.com/cwbitz/netbird-management-iac/compare/v7.1.0...v7.1.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **bootstrap:** add admin as the last SSH bootstrap identity ([#37](https://github.com/cwbitz/netbird-management-iac/issues/37)) ([be2693e](https://github.com/cwbitz/netbird-management-iac/commit/be2693e7bf511b05f8952b48cbfbe653c150da23))
+
 ## [7.1.0](https://github.com/cwbitz/netbird-management-iac/compare/v7.0.1...v7.1.0) (2026-12-25)
 
 
