@@ -192,7 +192,7 @@ this project's vars/vault. Rules:
 - Host bootstrap (`playbooks/bootstrap.yml`, `make deploy` runs it first so a
   fresh/rebuilt host gets its service account before `site.yml` connects):
   ensures Docker Engine + Compose v2 (installing Docker CE when missing), sets
-  APT/Docker mirrors for region-restricted hosts, and probes [iac, root] to
+  APT/Docker mirrors for region-restricted hosts, and probes [iac, root, admin] to
   create the `iac` automation account plus the `admin` account when
   `users.admin.username` is set. The mirror parts are no-ops unless their vars
   are set.
@@ -346,11 +346,13 @@ this project's vars/vault. Rules:
   keyed login survives it — the `iac` account's key, or root's key with
   `sshd.permit_root_login: prohibit-password` — and it reverts itself when a
   verification fails. Set `sshd.password_authentication: true` to keep password
-  login. The human `admin` account keeps its password for the console only; give
-  it a public key (`users.admin.ssh.public_key`) to keep SSH access.
+  login. The human `admin` account uses its password for `sudo`: give it
+  `users.admin.ssh.public_key` to authorize SSH access and
+  `users.admin.ssh.private_key` so the bootstrap probe can log in with it when
+  `iac`/root are unavailable.
 - The deploy **requires the non-root service account**: `playbooks/site.yml`
   asserts `ansible_user == iac` (override with `allow_root_login=true`).
-  `make deploy` probes [iac, root] and uses the first that works; when it is not
+  `make deploy` probes [iac, root, admin] and uses the first that works; when it is not
   `iac` it creates `iac`. Every explicitly set `users.<id>.ssh.public_key` is
   authorized for the matching account (unset ignored, never generated); for
   `iac`, both `users.iac.ssh.public_key` and `users.iac.ssh.private_key` paths are
@@ -358,7 +360,10 @@ this project's vars/vault. Rules:
   still applied as its PAM password). The optional human `admin`
   account is created only when `users.admin.username` is set and always gets a
   password (generated into `vault_user_admin_pam_password` when empty) plus any
-  configured key. Passwords are hashed with a per-account random salt and applied
+  configured key. The admin probe fallback logs in with
+  `users.admin.ssh.private_key` (or SSH password auth) and verifies password
+  sudo (`sudo -S`) with `vault_user_admin_pam_password`, so that password must
+  match the host when the admin path is the only available one. Passwords are hashed with a per-account random salt and applied
   with `update_password: on_create`, so re-runs are idempotent and a host-side
   password rotation is preserved. `iac` gets passwordless sudo; `admin` gets
   password sudo (`ALL=(ALL) ALL`) in the single `/etc/sudoers.d/iac` drop-in.
@@ -393,9 +398,11 @@ Shared by the `*-iac` repos; keep this chain statically resolvable so
   it never creates a play target.
 - **The probe must verify escalation, not just login.** An identity other than
   `root` is usable only when it can actually become root: proven with
-  `sudo -n true` for the NOPASSWD `iac` account. The probe tries only
-  `iac` then `root`; a half-provisioned account (login OK, sudoers not yet
-  written) must never be chosen, or the bootstrap can no longer repair that host.
+  `sudo -n true` for the NOPASSWD `iac` account, while the password-sudo
+  `admin` identity is proven with `sudo -S` and its password. The probe order is
+  `iac` then `root` then `admin`; a half-provisioned account (login OK, sudoers
+  not yet written) must never be chosen, or the bootstrap can no longer repair
+  that host.
 
 ## Testing and verification
 

@@ -42,7 +42,7 @@ monitoring plus the overlay agent). The server deploy waits for the process to
 log its HTTP listener (`server.server_ready_retries`, default 120 attempts) before it
 checks the public TLS endpoint (`server.tls_wait_retries`, default 24) — a fresh volume
 downloads the geolocation databases first, which can take several minutes on a
-slow link. It probes `iac → root`, creates the `iac` automation account when needed, ensures Docker Engine + Compose
+slow link. It probes `iac → root → admin`, creates the `iac` automation account when needed, ensures Docker Engine + Compose
 v2, generates missing secrets into the encrypted `vault.yml`, renders
 `config.yaml` / `dashboard.env` / `docker-compose.yml` to `{{ stack_dir }}`
 (`/opt/netbird`), starts the stack, waits for TLS, then optionally creates the
@@ -300,9 +300,10 @@ sshd:
   `false`), applies `sshd.permit_root_login` (default `no`), proves a keyed login
   as the chosen identity (`iac`, or root when allowed) and rolls itself back on
   any failed verification. Set `password_authentication: true` to keep password
-  login. The human `admin` account uses its password for the **console** only —
-  give it a key via `users.admin.ssh.public_key` (`users.admin.username is set`) to
-  keep SSH for it. Details:
+  login. The human `admin` account uses its password for `sudo`; authorize its
+  key via `users.admin.ssh.public_key` and set `users.admin.ssh.private_key` to
+  let the bootstrap probe use it as the last-resort fallback (`users.admin.username`
+  must be set and `vault_user_admin_pam_password` must match the host). Details:
   [`components/sshd-hardening.md`](components/sshd-hardening.md).
 - Rollback (or console recovery):
   set `firewall.enable: false` and run `make deploy TAGS=firewall` (or `make
