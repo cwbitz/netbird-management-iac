@@ -23,6 +23,11 @@ users:
     ssh:
       public_key: ""
       private_key: ""
+  admin:
+    username: ""
+    ssh:
+      public_key: ""
+      private_key: ""
 # Lifetime of the identities loaded into the control node's ssh-agent
 # (OpenSSH duration, e.g. 8h, 1d, 30m; 0 keeps them until the agent exits).
 agent_key_lifetime: "8h"

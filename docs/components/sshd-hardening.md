@@ -83,8 +83,10 @@ Unknown keys under `sshd` are rejected by `make lint` / `validate_knobs`.
 `iac` (public key) is the default SSH identity; with
 `sshd.permit_root_login: prohibit-password` root's key is a valid identity too,
 while `no` leaves root the provider console and `sudo` only. The optional human
-`admin` account (`users.admin.username` / `users.admin.username`) is created by the
-users role; its SSH key follows `users.admin.ssh.public_key`.
+`admin` account (`users.admin.username`) is created by the users role; its
+authorized SSH key follows `users.admin.ssh.public_key`, and
+`users.admin.ssh.private_key` lets the bootstrap probe use it as the last-resort
+fallback (with `vault_user_admin_pam_password` for password sudo).
 
 ## Recovery and rollback
 
@@ -108,9 +110,10 @@ verified.
   are often world-readable, and OpenSSH rejects them. The role proves the login
   with the normal `ssh` client, so it fails (and reverts) rather than trusting the
   configured path.
-- The `[iac, root]` probe in `playbooks/bootstrap.yml` loses its password
-  fallback once hardening is on: at least one of the `iac` or root keys must be in
-  place first (root only when `sshd.permit_root_login` allows it).
+- The `[iac, root, admin]` probe in `playbooks/bootstrap.yml` loses its SSH
+  password fallback once hardening is on: at least one of the `iac`, root or
+  admin explicit/agent keys must be in place first (root only when
+  `sshd.permit_root_login` allows it; admin still needs its password for sudo).
 - A client with no key configured sees `Permission denied (publickey)` — not a
   password prompt — while password authentication is off.
 - sshd is reloaded (`SIGHUP`), never restarted mid-run: the session the deploy is
