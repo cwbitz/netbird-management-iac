@@ -21,3 +21,11 @@ def test_localhost_delegated_tasks_disable_ansible_become() -> None:
                         f"{path.relative_to(ROOT)}:{idx + 1} missing ansible_become: false"
                     )
 
+
+def test_hostkeys_strips_crlf_before_comm() -> None:
+    text = (ROOT / "Makefile").read_text()
+    hostkeys_block = text.split("hostkeys: vault-init", 1)[1].split("\n\n", 1)[0]
+    assert "tr -d '\\r'" in hostkeys_block
+    assert "sort -u" in hostkeys_block
+
+
